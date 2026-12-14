@@ -2,6 +2,8 @@
 
 A Home Assistant dashboard card that shows live aircraft over a 3D vector model of the terrain around your home.
 
+![Demo: orbit view, then a selected aircraft with its data card](https://raw.githubusercontent.com/Eastyuk/airspace-3d-card/main/docs/demo.gif)
+
 ![Orbit view with a selected aircraft](https://raw.githubusercontent.com/Eastyuk/airspace-3d-card/main/docs/orbit.jpg)
 
 <p>
@@ -9,7 +11,7 @@ A Home Assistant dashboard card that shows live aircraft over a 3D vector model 
   <img src="https://raw.githubusercontent.com/Eastyuk/airspace-3d-card/main/docs/phone.jpg" alt="Phone layout" height="360">
 </p>
 
-*Pictures: demo traffic over Grenoble, France. The card draws the same view for your own location.*
+*Pictures: demo traffic over Grenoble, France. The card draws the same view for your own location. Demo aircraft show a drawn placeholder picture; real traffic shows the aircraft photo from the data source.*
 
 The card reads your home location from Home Assistant, downloads open elevation data for that area, and draws it as glowing contour lines or a wireframe grid. Aircraft from the Flightradar24 integration fly over it at true altitude.
 
@@ -96,7 +98,7 @@ The card works best as the only card in a **Panel** view.
 | `home_label` | `Home` | Label on the home marker. |
 | `terrain_url` | AWS Terrain Tiles | Terrarium-encoded tile URL template with `{z}/{x}/{y}`. |
 | `terrain_zoom` | auto | Tile zoom level. |
-| `demo` | `false` | Show demo traffic and ignore the sensor. |
+| `demo` | `false` | Show demo traffic and ignore the sensor. Demo aircraft use drawn placeholder pictures. |
 
 Example with labels:
 

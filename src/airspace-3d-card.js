@@ -1,7 +1,7 @@
 import { createScene, HTML, CSS } from './scene.js';
 import { loadDEM, flatDEM, DEFAULT_TERRAIN_URL } from './terrain.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const UNIT = { mi: 1609.344, km: 1000, nm: 1852 };
 const RING_STYLE = [{ c: '#ffb547', o: 0.55 }, { c: '#5fe3cf', o: 0.35 }, { c: '#5fe3cf', o: 0.28 }];
 

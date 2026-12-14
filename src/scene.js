@@ -11,6 +11,15 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fmt = (n, d = 0) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
 const UNIT = { mi: 1609.344, km: 1000, nm: 1852 };
 
+/* Drawn placeholder pictures for demo traffic. Real traffic uses the photo URL supplied by the data source. */
+const DEMO_ART = {
+  jet: '<path d="M70 158C74 140 96 132 130 130L470 130C505 130 532 140 548 156C534 170 506 178 470 178L130 178C100 178 78 172 70 158Z"/><path d="M440 130L498 52L528 52L506 130"/><path d="M452 152L540 140L548 150L470 164"/><path d="M236 172L330 236L372 236L318 172"/><path d="M262 206C262 196 300 196 300 206C300 216 262 216 262 206Z" fill="#0a1a1d"/><path d="M84 150L108 142L118 150"/><path d="M142 148.500H432" stroke-dasharray="6 7" stroke-width="5"/>',
+  prop: '<path d="M112 160C114 140 150 128 200 126L300 126C380 128 470 146 520 152L520 160C460 168 380 182 300 184L200 184C150 184 116 178 112 160Z"/><path d="M104 104L104 216"/><path d="M196 110L324 110L324 122L196 122Z"/><path d="M252 122L232 182"/><path d="M214 134L290 134L298 154L208 154Z"/><path d="M470 148L512 84L534 84L522 152"/><path d="M486 150L548 146L548 154L492 158"/><path d="M232 184L224 212M152 182L148 210"/><circle cx="224" cy="222" r="10"/><circle cx="148" cy="219" r="9"/>',
+  heli: '<path d="M150 152C150 120 190 106 240 106L300 106C330 106 350 122 356 142L520 152L520 162L350 170C340 192 310 202 270 202L200 202C170 202 150 182 150 152Z"/><path d="M168 152C170 128 196 116 232 116L232 152Z"/><path d="M262 106L262 84M92 84L436 84"/><path d="M506 152L526 110L540 110L528 158"/><circle cx="532" cy="130" r="22"/><path d="M186 202L178 228M300 202L308 228M150 230L342 230"/>'
+};
+const DEMO_KIND = { C172: 'prop', PC12: 'prop', SR22: 'prop', EC35: 'heli' };
+const demoPhoto = code => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300"><rect width="600" height="300" fill="#0a1a1d"/><path d="M46 0V300M92 0V300M138 0V300M184 0V300M230 0V300M276 0V300M322 0V300M368 0V300M414 0V300M460 0V300M506 0V300M552 0V300M0 46H600M0 92H600M0 138H600M0 184H600M0 230H600M0 276H600" stroke="#12343a"/><g fill="none" stroke="#5fe3cf" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">' + DEMO_ART[DEMO_KIND[code] || 'jet'] + '</g><text x="20" y="282" fill="#6fa59d" font-family="monospace" font-size="15" letter-spacing="2">DEMO AIRCRAFT · PLACEHOLDER PICTURE</text></svg>');
+
 export const HTML = `
 <canvas class="scope"></canvas>
 <div class="labels"></div>
@@ -286,7 +295,7 @@ export function createScene(root, o) {
   function demoFlights(phase = 0) {
     return DEMO.map(([cs, code, model, brg, trk, alt, gs, vs], m) => {
       const R = HALF * (0.92 - ((phase * 37 + m * 2900) % 18000) / 24000), b = brg * Math.PI / 180, x = Math.sin(b) * R, z = -Math.cos(b) * R;
-      return { id: 'demo-' + m, callsign: cs, aircraft_code: code, aircraft_model: model + ' (demo)', latitude: LAT0 - z / M_LAT, longitude: LON0 + x / M_LON, altitude: alt, ground_speed: gs, heading: trk, vertical_speed: vs, on_ground: 0, airline: 'Demo traffic' };
+      return { id: 'demo-' + m, callsign: cs, aircraft_code: code, aircraft_model: model + ' (demo)', latitude: LAT0 - z / M_LAT, longitude: LON0 + x / M_LON, altitude: alt, ground_speed: gs, heading: trk, vertical_speed: vs, on_ground: 0, airline: 'Demo traffic', aircraft_photo_medium: demoPhoto(code) };
     });
   }
   function startDemo(text) {
