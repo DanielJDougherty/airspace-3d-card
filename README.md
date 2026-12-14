@@ -59,7 +59,10 @@ If the sensor is not found, the card shows labelled demo traffic so you can chec
 
 ### Location
 
-The card uses the home location of your Home Assistant (Settings → System → General). To show a different place, set `latitude` and `longitude` in the card configuration.
+The card sets its location by itself. It uses the home location of your Home Assistant (Settings → System → General), so most users do not configure anything.
+
+- If the home location is not set, the card shows "Home location is not set in Home Assistant" in its status line and draws nothing. Set the location in Home Assistant, or add `latitude` and `longitude` to the card.
+- To show a different place, set `latitude` and `longitude` in the card configuration. These override the home location.
 
 ## Configuration
 
@@ -127,6 +130,16 @@ Terrain data comes from several open sources, which depend on the region. See th
 - Altitudes are barometric, as reported. Height above home is baro altitude minus terrain height at home, so it has the usual pressure error.
 - Altitude history starts when the card opens. Older track shows as a ground track only.
 - Aircraft without ADS-B, or filtered by the data provider, do not appear.
+
+## Troubleshooting
+
+| What you see | Cause | Action |
+| --- | --- | --- |
+| "Home location is not set in Home Assistant" | Home Assistant has no home location (or it is 0, 0). | Set it in Settings → System → General, or add `latitude` and `longitude` to the card. |
+| "... not found · demo traffic" | The sensor in `entity` does not exist. | Install the Flightradar24 integration, or set `entity` to your sensor. |
+| "Terrain unavailable ... flat" | The browser could not download the terrain tiles. | Check internet access and content blockers, then reload. |
+| "Custom element doesn't exist: airspace-3d-card" | The browser has not loaded the card file. | Reload the browser. In the phone app: Settings → Companion app → Debugging → Reset frontend cache. |
+| The terrain is in the wrong place | `latitude` and `longitude` are swapped or have the wrong sign. | West longitudes and south latitudes are negative. |
 
 ## Development
 

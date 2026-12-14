@@ -53,5 +53,15 @@ with sync_playwright() as p:
       out.status = c.shadowRoot.querySelector('.status-text').textContent; return out; })()""")
     pg.screenshot(path=os.path.join(OUT, 'life.jpg'), type='jpeg', quality=80)
     res['cache_life'] = {'tiles_first': n1, 'tiles_after_reload': n2, 'life': life, 'errors': errs}
+    loc = pg.evaluate("""(async()=>{ const out={}; const mk=()=>{const c=document.createElement('airspace-3d-card'); c.setConfig({height:'300px'}); document.body.appendChild(c); return c;};
+      const st=c=>c.shadowRoot.querySelector('.status-text').textContent.slice(0,44)+'|'+c.shadowRoot.querySelector('.status').dataset.state;
+      const a=mk(); a.hass={config:{latitude:0,longitude:0},states:{}}; await new Promise(r=>setTimeout(r,300)); out.zero=st(a);
+      const dom=a.shadowRoot.querySelector('.wrap').firstElementChild; for(let i=0;i<20;i++) a.hass={config:{latitude:0,longitude:0},states:{}}; out.no_thrash = dom===a.shadowRoot.querySelector('.wrap').firstElementChild;
+      a.hass={config:{latitude:47.27,longitude:11.39},states:{}}; for(let i=0;i<200&&!a._sc;i++) await new Promise(r=>setTimeout(r,100)); out.recovers=!!a._sc; a.remove();
+      const b=mk(); b.hass={config:{},states:{}}; await new Promise(r=>setTimeout(r,300)); out.missing=st(b); b.remove();
+      const c=document.createElement('airspace-3d-card'); c.setConfig({height:'300px',latitude:47.27,longitude:11.39}); document.body.appendChild(c); c.hass={config:{latitude:0,longitude:0},states:{}}; for(let i=0;i<200&&!c._sc;i++) await new Promise(r=>setTimeout(r,100)); out.card_override=!!c._sc; c.remove();
+      const d=document.createElement('airspace-3d-card'); d.setConfig({height:'300px',latitude:95,longitude:11}); document.body.appendChild(d); d.hass={config:{latitude:47,longitude:11},states:{}}; await new Promise(r=>setTimeout(r,300)); out.bad=st(d); d.remove();
+      return out; })()""")
+    res['location'] = {'loc': loc, 'errors': errs}
     b.close()
 print(json.dumps(res, indent=1))

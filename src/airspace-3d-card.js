@@ -43,8 +43,11 @@ class Airspace3DCard extends HTMLElement {
 
   set hass(h) {
     this._hass = h;
-    if (!this._sc && !this._building) this._build();
-    else this._feed();
+    if (this._sc) return this._feed();
+    if (this._building) return;
+    const k = `${h?.config?.latitude},${h?.config?.longitude}`;
+    if (this._failed && this._failed === k) return;
+    this._build();
   }
   get hass() { return this._hass; }
   set isPanel(v) { this._panel = !!v; this._applyHeight(); }
@@ -78,7 +81,7 @@ class Airspace3DCard extends HTMLElement {
     this._sc?.stop();
     this._kill = setTimeout(() => { if (!this._connected) this._teardown(); }, 3000);
   }
-  _teardown() { this._gen = (this._gen || 0) + 1; this._sc?.dispose(); this._sc = null; this._building = false; this._stamp = ''; }
+  _teardown() { this._failed = null; this._gen = (this._gen || 0) + 1; this._sc?.dispose(); this._sc = null; this._building = false; this._stamp = ''; }
 
   _run() { if (!this._sc || window.__A3D_TEST) return; (this._connected && this._visible !== false && !document.hidden) ? this._sc.start() : this._sc.stop(); }
 
@@ -95,11 +98,17 @@ class Airspace3DCard extends HTMLElement {
     if (!this._cfg || !this._hass || !this.shadowRoot) return;
     this._building = true;
     const c = this._cfg, gen = (this._gen = (this._gen || 0) + 1);
-    const lat0 = isFinite(+c.latitude) && c.latitude !== undefined ? +c.latitude : this._hass.config?.latitude;
-    const lon0 = isFinite(+c.longitude) && c.longitude !== undefined ? +c.longitude : this._hass.config?.longitude;
+    const hc = this._hass.config || {}, hk = `${hc.latitude},${hc.longitude}`;
+    const own = c.latitude !== undefined && c.longitude !== undefined && c.latitude !== null && c.longitude !== null && isFinite(+c.latitude) && isFinite(+c.longitude);
+    const lat0 = own ? +c.latitude : +hc.latitude, lon0 = own ? +c.longitude : +hc.longitude;
     this._wrap.innerHTML = HTML;
     this.shadowRoot.querySelector('h1').textContent = c.title;
-    if (!isFinite(lat0) || !isFinite(lon0)) { this._status('error', 'No location: set latitude and longitude, or set home in Home Assistant'); this._building = false; return; }
+    const unset = !own && (hc.latitude === undefined || hc.latitude === null || hc.longitude === undefined || hc.longitude === null || (lat0 === 0 && lon0 === 0));
+    if (unset || !isFinite(lat0) || !isFinite(lon0) || Math.abs(lat0) > 85 || Math.abs(lon0) > 180) {
+      this._status('error', unset ? 'Home location is not set in Home Assistant. Set it in Settings > System > General, or add latitude and longitude to the card.' : 'Location is not valid. Check latitude and longitude in the card.');
+      this._failed = hk; this._building = false; return;
+    }
+    this._failed = null;
     const half = c.radius_km * 1000;
     let t, note = '';
     this._status('wait', 'Loading terrain');
@@ -118,7 +127,7 @@ class Airspace3DCard extends HTMLElement {
         contourIntervalFt: c.contour_interval_ft, contourIndexEvery: c.contour_index_every, distUnit: c.ring_unit, ticker: c.ticker, preserve: !!window.__A3D_TEST
       });
     } catch (e) {
-      this._status('error', 'WebGL failed: ' + (e.message || e)); this._building = false; return;
+      this._status('error', 'WebGL failed: ' + (e.message || e)); this._failed = hk; this._building = false; return;
     }
     this._building = false; this._stamp = '';
     this._note = note;
@@ -149,6 +158,6 @@ class Airspace3DCard extends HTMLElement {
 if (!customElements.get('airspace-3d-card')) {
   customElements.define('airspace-3d-card', Airspace3DCard);
   window.customCards = window.customCards || [];
-  window.customCards.push({ type: 'airspace-3d-card', name: 'Airspace 3D Card', description: 'Live aircraft over 3D vector terrain around your home', preview: false });
+  window.customCards.push({ type: 'airspace-3d-card', name: 'Airspace 3D Card', description: 'Live aircraft over 3D vector terrain around your home', preview: false, documentationURL: 'https://github.com/Eastyuk/airspace-3d-card' });
   console.info(`%c AIRSPACE-3D-CARD %c ${VERSION} `, 'color:#071012;background:#5fe3cf;font-weight:700', 'color:#5fe3cf;background:#071012');
 }
