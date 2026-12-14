@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#111;height:100%}</style></head><body>
+<script>window.__A3D_TEST = true;</script>
+<script type="module" src="/dist/airspace-3d-card.js"></script>
+<script type="module">
+const P = new URLSearchParams(location.search);
+const lat = +P.get('lat'), lon = +P.get('lon');
+await customElements.whenDefined('airspace-3d-card');
+const el = document.createElement('airspace-3d-card');
+el.setConfig({ title: 'Airspace', height: '100vh', rings: [3, 5, 10], ring_unit: P.get('u') || 'mi', radius_km: +P.get('r') || 24, grid_m: +P.get('g') || 200,
+  view: P.get('view') || 'orbit', auto_rotate: false, demo: P.has('demo'), entity: P.get('entity') || 'sensor.flightradar24_current_in_area',
+  places: [{ name: 'Place A', lat: lat + 0.08, lon: lon + 0.1 }, { name: 'Place B', lat: lat - 0.1, lon: lon - 0.05 }] });
+document.body.appendChild(el);
+const mLon = 111320 * Math.cos(lat * Math.PI / 180);
+const mk = (i, brg, km, alt, gs, hdg, vs, code, g = 0) => { const b = brg * Math.PI / 180, la = lat + Math.cos(b) * km * 1000 / 111320, lo = lon + Math.sin(b) * km * 1000 / mLon;
+  return { id: 'f' + i, callsign: 'TST' + (100 + i), latitude: la, longitude: lo, altitude: alt, ground_speed: gs, heading: hdg, vertical_speed: vs, aircraft_code: code, aircraft_model: 'Model ' + code, on_ground: g,
+    aircraft_registration: 'N' + (500 + i), aircraft_icao_24bit: 'A0' + (1000 + i), airline: 'Test Air', coordinates: [[la - 0.05, lo - 0.05], [la - 0.02, lo - 0.02], [la, lo]] }; };
+const flights = [mk(1, 30, 2.5, 4500, 110, 200, -400, 'C172'), mk(2, 120, 9, 11000, 280, 310, -1200, 'B738'), mk(3, 250, 15, 33000, 460, 90, 0, 'B77W'), mk(4, 200, 6, 7000, 190, 20, 800, 'PC12'),
+  mk(5, 330, 20, 16000, 320, 150, 0, 'A320'), mk(6, 80, 12, 0, 12, 90, 0, 'E75L', 1), mk(7, 160, 3.9, 3800, 95, 270, 0, 'SR22'), { id: 'bad', callsign: 'BAD', latitude: null, longitude: null }];
+window.setHass = (dt = 0) => { el.hass = { config: { latitude: lat, longitude: lon }, states: P.has('noent') ? {} : { 'sensor.flightradar24_current_in_area': { state: String(flights.length), last_updated: new Date(Date.now() - dt).toISOString(), attributes: { flights } } } }; };
+window.card = el; setHass();
+window.ready = async () => { for (let i = 0; i < 300 && !el._sc; i++) await new Promise(r => setTimeout(r, 100)); return !!el._sc; };
+</script></body></html>

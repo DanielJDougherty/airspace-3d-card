@@ -1,0 +1,142 @@
+# Airspace 3D Card
+
+A Home Assistant dashboard card that shows live aircraft over a 3D vector model of the terrain around your home.
+
+![Orbit view with a selected aircraft](https://raw.githubusercontent.com/Eastyuk/airspace-3d-card/main/docs/orbit.jpg)
+
+<p>
+  <img src="https://raw.githubusercontent.com/Eastyuk/airspace-3d-card/main/docs/top.jpg" alt="Top view" height="360">
+  <img src="https://raw.githubusercontent.com/Eastyuk/airspace-3d-card/main/docs/phone.jpg" alt="Phone layout" height="360">
+</p>
+
+*Pictures: demo traffic over Grenoble, France. The card draws the same view for your own location.*
+
+The card reads your home location from Home Assistant, downloads open elevation data for that area, and draws it as glowing contour lines or a wireframe grid. Aircraft from the Flightradar24 integration fly over it at true altitude.
+
+## Features
+
+- Terrain for any location on Earth. Nothing about the location is stored in this repository or in the card file.
+- Contour view (sectional-chart style, with index contours and coastline) or grid view.
+- Each aircraft has a drop line to the ground, a one-minute leader, and an ATC-style tag (callsign, altitude in hundreds of feet, climb arrow, ground speed).
+- Ticker with the nearest aircraft: distance, direction, altitude and elevation angle from home. Tap one to select it.
+- Selected aircraft: azimuth and elevation from home, slant range, height above home, terrain height below, track at altitude.
+- Three views: Orbit, From home (look around from above your house), Top.
+- Range rings in miles, kilometres or nautical miles.
+- three.js is bundled. No CDN is needed at run time.
+
+## Requirements
+
+- Home Assistant with a home location set.
+- The [Flightradar24 integration](https://github.com/AlexandrErohin/home-assistant-flightradar24). The card reads the `flights` attribute of `sensor.flightradar24_current_in_area`.
+- A browser with WebGL.
+- Internet access the first time the card loads a location (see Terrain data).
+
+If the sensor is not found, the card shows labelled demo traffic so you can check the terrain.
+
+## Installation
+
+### Home Assistant 2026.11 and later (Marketplace)
+
+1. Settings → **Marketplace** → **Add from link**.
+2. Paste `https://github.com/Eastyuk/airspace-3d-card`. If Home Assistant asks for the type, select **Dashboard**. Custom repositories need a connected GitHub account.
+3. Install **Airspace 3D Card** and reload the browser. The Marketplace adds the dashboard resource.
+
+### Home Assistant 2026.10 and earlier (HACS)
+
+1. HACS → menu → **Custom repositories**.
+2. Add `https://github.com/Eastyuk/airspace-3d-card`. Type: **Dashboard**.
+3. Install **Airspace 3D Card** and reload the browser.
+
+### Manual
+
+1. Copy `dist/airspace-3d-card.js` to `config/www/`.
+2. Settings → Dashboards → Resources → add `/local/airspace-3d-card.js` as a **JavaScript module**.
+
+### Add the card
+
+1. Add a view to a dashboard and set its type to **Panel (single card)**.
+2. Add a card, select **Manual**, and enter `type: custom:airspace-3d-card`.
+
+### Location
+
+The card uses the home location of your Home Assistant (Settings → System → General). To show a different place, set `latitude` and `longitude` in the card configuration.
+
+## Configuration
+
+Minimal:
+
+```yaml
+type: custom:airspace-3d-card
+```
+
+The card works best as the only card in a **Panel** view.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `entity` | `sensor.flightradar24_current_in_area` | Sensor with a `flights` attribute. |
+| `title` | `Airspace` | Heading text. |
+| `latitude`, `longitude` | Home Assistant home | Centre of the model. |
+| `radius_km` | `24` | Half-width of the terrain square (5 to 80). |
+| `grid_m` | `200` | Terrain grid spacing in metres (50 to 1000). |
+| `rings` | `[3, 5, 10]` | Range ring radii. |
+| `ring_unit` | `mi` | `mi`, `km` or `nm`. Also used for distances in the ticker and data card. |
+| `places` | none | List of `{name, lat, lon}` labels for orientation. |
+| `ticker` | `5` | Number of nearest aircraft in the ticker. `0` or `false` hides it. |
+| `view` | `orbit` | Start view: `orbit`, `top` or `house`. |
+| `terrain_style` | `contour` | `contour` or `grid`. |
+| `exaggeration` | `2` | Vertical scale: 1, 2 or 3. |
+| `contour_interval_ft` | auto | Contour interval. Auto picks 50 to 2000 ft from the local relief. |
+| `contour_index_every` | `4` | Every n-th contour is a bright index contour. |
+| `eye_height_ft` | `400` | Eye height above home in the From home view. |
+| `auto_rotate` | `true` | Slow rotation in Orbit view until you touch it. |
+| `height` | `70vh` | CSS height. Panel and sections views set this automatically. |
+| `home_label` | `Home` | Label on the home marker. |
+| `terrain_url` | AWS Terrain Tiles | Terrarium-encoded tile URL template with `{z}/{x}/{y}`. |
+| `terrain_zoom` | auto | Tile zoom level. |
+| `demo` | `false` | Show demo traffic and ignore the sensor. |
+
+Example with labels:
+
+```yaml
+type: custom:airspace-3d-card
+title: My Airspace
+ring_unit: km
+rings: [5, 10, 20]
+places:
+  - { name: Airport, lat: 47.2602, lon: 11.3439 }
+  - { name: Summit, lat: 47.3122, lon: 11.3826 }
+```
+
+## Terrain data
+
+- Source: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, hosted on AWS Open Data), Terrarium format. No key or account.
+- The browser downloads the tiles that cover your area (about 4 to 12 tiles, less than 1 MB at the defaults), resamples them to the grid, and keeps the result in the browser (IndexedDB). Later loads do not download again.
+- If the download fails, the card draws flat terrain and says so in the status line.
+
+### Privacy
+
+The tile request tells the tile server which map tiles your browser needs. One tile is about 30 to 40 km wide at the default settings, so the server sees your region, not your address. Your coordinates are not sent anywhere else. To avoid the request, set `terrain_url` to your own tile server.
+
+### Attribution
+
+Terrain data comes from several open sources, which depend on the region. See the [Terrain Tiles attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). For the United States: 3DEP (formerly NED), GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. The card shows a credit link when it uses the default source.
+
+## Limits
+
+- Aircraft data is only as fresh as the sensor. The Flightradar24 integration updates about every 20 s. The card moves each aircraft along its track between updates and stops after 90 s without a new fix.
+- Altitudes are barometric, as reported. Height above home is baro altitude minus terrain height at home, so it has the usual pressure error.
+- Altitude history starts when the card opens. Older track shows as a ground track only.
+- Aircraft without ADS-B, or filtered by the data provider, do not appear.
+
+## Development
+
+```
+npm install
+npm run build
+```
+
+Source is in `src/`. The build writes `dist/airspace-3d-card.js`.
+
+## Licence
+
+MIT, copyright Brian Eastwood. The bundle includes [three.js](https://threejs.org/) (MIT); its licence notice is at the end of the bundle.

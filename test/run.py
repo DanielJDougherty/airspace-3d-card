@@ -1,0 +1,57 @@
+import sys, os, subprocess, json, re, threading, http.server, functools
+from playwright.sync_api import sync_playwright
+ROOT = sys.argv[1]; OUT = os.path.join(ROOT, 'test', 'out'); TILES = os.path.join(ROOT, 'test', 'tiles'); os.makedirs(OUT, exist_ok=True)
+H = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT)
+class Q(H.func):
+    def log_message(self, *a): pass
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8765), functools.partial(Q, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
+tile_reqs = []
+def tile(route):
+    u = route.request.url; m = re.search(r'terrarium/(\d+)/(\d+)/(\d+)\.png', u); tile_reqs.append(u)
+    if not m: return route.fulfill(status=404)
+    f = os.path.join(TILES, '_'.join(m.groups()) + '.png')
+    if not os.path.exists(f): subprocess.run(['curl', '-sS', '-m', '40', '-o', f, u], check=True)
+    route.fulfill(status=200, path=f, headers={'content-type': 'image/png', 'access-control-allow-origin': '*'})
+res = {}
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+    def run(name, qs, steps, size=(1280, 760), fail_tiles=False):
+        ctx = b.new_context(viewport={'width': size[0], 'height': size[1]}); pg = ctx.new_page(); errs = []
+        pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None); pg.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e)))
+        pg.route('**/elevation-tiles-prod/**', (lambda r: r.fulfill(status=503)) if fail_tiles else tile)
+        pg.goto('http://127.0.0.1:8765/test/index.html?' + qs); ok = pg.evaluate('ready()')
+        out = {'built': ok}
+        for i, js in enumerate(steps):
+            r = pg.evaluate(js); pg.evaluate('card._sc && card._sc.frame()')
+            pg.screenshot(path=os.path.join(OUT, f'{name}-{i}.jpg'), type='jpeg', quality=80); out[f's{i}'] = r
+        out['status'] = pg.evaluate("card.shadowRoot.querySelector('.status-text').textContent + ' | ' + card.shadowRoot.querySelector('.status').dataset.state")
+        out['sub'] = pg.evaluate("card.shadowRoot.querySelector('.sub').textContent")
+        out['errors'] = errs; res[name] = out; ctx.close()
+    F = "(()=>{card._sc.frame(); return new Promise(r=>setTimeout(()=>{card._sc.frame(); r(JSON.stringify(card._sc.info))},1200))})()"
+    TK = "(()=>[...card.shadowRoot.querySelectorAll('.ticker button')].map(b=>b.textContent))()"
+    run('cape', 'lat=-33.96&lon=18.41', [F, TK,
+        "(()=>{card.shadowRoot.querySelector('.ticker button').click(); card._sc.frame(); return card.shadowRoot.querySelector('.card h2')?.textContent})()",
+        "(()=>{card.shadowRoot.querySelector('[data-b=v-top]').click(); return 1})()",
+        "(()=>{card.shadowRoot.querySelector('[data-b=v-house]').click(); return 1})()",
+        "(()=>{card.shadowRoot.querySelector('[data-b=v-orbit]').click(); card.shadowRoot.querySelector('[data-b=s-grid]').click(); card.shadowRoot.querySelector('[data-b=x3]').click(); return 1})()"])
+    res['cape']['tiles'] = len(tile_reqs); tile_reqs.clear()
+    run('cape2', 'lat=-33.96&lon=18.41', [F]); res['cape2']['tiles_second_load'] = len(tile_reqs); tile_reqs.clear()
+    run('alps', 'lat=47.27&lon=11.39&u=km&r=30', [F, TK])
+    run('demo', 'lat=47.27&lon=11.39&noent=1', [F, TK])
+    run('notile', 'lat=10.5&lon=20.5', [F], fail_tiles=True)
+    run('phone', 'lat=-33.96&lon=18.41', [F, "(()=>{card.shadowRoot.querySelector('.ticker button').click(); return 1})()"], size=(390, 760))
+    # cache + lifecycle in one context
+    ctx = b.new_context(viewport={'width': 900, 'height': 600}); pg = ctx.new_page(); errs = []
+    pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None); pg.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e)))
+    pg.route('**/elevation-tiles-prod/**', tile)
+    pg.goto('http://127.0.0.1:8765/test/index.html?lat=47.27&lon=11.39'); pg.evaluate('ready()'); pg.wait_for_timeout(500); n1 = len(tile_reqs); tile_reqs.clear()
+    pg.reload(); pg.evaluate('ready()'); n2 = len(tile_reqs)
+    life = pg.evaluate("""(async()=>{ const c=card, out={}; c.remove(); await new Promise(r=>setTimeout(r,3600)); out.disposed = !c._sc;
+      document.body.appendChild(c); await ready(); out.rebuilt = !!c._sc; c._sc.frame(); await new Promise(r=>setTimeout(r,1100)); c._sc.frame(); out.ticker = c.shadowRoot.querySelectorAll('.ticker button').length;
+      c.setConfig({ title:'Changed', height:'100vh', radius_km: 12, grid_m: 100, rings:[2,4], ring_unit:'nm', ticker: 3 }); await new Promise(r=>setTimeout(r,300)); await ready(); c._sc.frame(); await new Promise(r=>setTimeout(r,1100)); c._sc.frame();
+      out.title = c.shadowRoot.querySelector('h1').textContent; out.info = c._sc.info; out.ticker2 = c.shadowRoot.querySelectorAll('.ticker button').length; out.canv = c.shadowRoot.querySelectorAll('canvas').length;
+      out.status = c.shadowRoot.querySelector('.status-text').textContent; return out; })()""")
+    pg.screenshot(path=os.path.join(OUT, 'life.jpg'), type='jpeg', quality=80)
+    res['cache_life'] = {'tiles_first': n1, 'tiles_after_reload': n2, 'life': life, 'errors': errs}
+    b.close()
+print(json.dumps(res, indent=1))
