@@ -78,5 +78,17 @@ with sync_playwright() as p:
         p2.screenshot(path=os.path.join(OUT, f'area-{name}.jpg'), type='jpeg', quality=80)
         p2.reload(); p2.evaluate('ready()'); area[name]['after_reload_n'] = p2.evaluate('card._sc.info.n'); area[name]['errors'] = e2; c2.close()
     res['area'] = {'area': area, 'errors': []}
+    # orbit rotation: starts on, stops on touch, Orbit button restarts it, state survives an area switch
+    c3 = b.new_context(viewport={'width': 1280, 'height': 760}); p3 = c3.new_page(); e3 = []
+    p3.on('pageerror', lambda e: e3.append('PAGEERR ' + str(e))); p3.route('**/elevation-tiles-prod/**', tile)
+    p3.goto('http://127.0.0.1:8765/test/index.html?lat=-33.96&lon=18.41&wide=40&rot=1'); p3.evaluate('ready()')
+    rot = {}; ST = "card._sc.getState().rotating"; SW = "(async()=>{card.shadowRoot.querySelector('.grp.area button[aria-pressed=false]').click(); await new Promise(r=>setTimeout(r,200)); await ready(); card._sc.frame();})()"
+    OB = "card.shadowRoot.querySelector('[data-b=v-orbit]').click()"
+    rot['start'] = p3.evaluate(ST); p3.evaluate(SW); rot['after_switch_still_on'] = p3.evaluate(ST)
+    p3.mouse.move(640, 300); p3.mouse.down(); p3.mouse.move(700, 310, steps=3); p3.mouse.up(); rot['after_touch'] = p3.evaluate(ST)
+    p3.evaluate(SW); rot['after_switch_still_off'] = p3.evaluate(ST)
+    p3.evaluate(OB); rot['orbit_button_restarts'] = p3.evaluate(ST)
+    p3.evaluate("card.shadowRoot.querySelector('[data-b=v-top]').click()"); rot['top'] = p3.evaluate(ST); p3.evaluate(SW); p3.evaluate(OB); rot['orbit_after_top_and_switch'] = p3.evaluate(ST)
+    res['rotation'] = {'rot': rot, 'errors': e3}; c3.close()
     b.close()
 print(json.dumps(res, indent=1))

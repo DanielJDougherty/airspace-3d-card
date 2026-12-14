@@ -379,12 +379,12 @@ export function createScene(root, o) {
   let mode = 'orbit';
   const EYE_M = o.eyeHeightM;
   function press(group, on) { group.forEach(id => B(id).setAttribute('aria-pressed', String(id === on))); }
-  function setMode(m) {
+  function setMode(m, rotate) {
     mode = m; press(['v-orbit', 'v-house', 'v-top'], 'v-' + m);
     controls.enableZoom = controls.enablePan = controls.enableRotate = true; controls.minDistance = 50; controls.maxDistance = HALF * 6;
     controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI * 0.495; controls.autoRotate = false; camera.fov = 50;
     const k = VH / 24000, kTop = HALF / 24000;
-    if (m === 'orbit') { controls.target.set(0, homeY(), 0); camera.position.set(9000 * k, homeY() + 15000 * k, 27000 * k); controls.autoRotate = !prefersReduced && o.autoRotate; controls.autoRotateSpeed = 0.35; }
+    if (m === 'orbit') { controls.target.set(0, homeY(), 0); camera.position.set(9000 * k, homeY() + 15000 * k, 27000 * k); controls.autoRotate = !prefersReduced && o.autoRotate && rotate !== false; controls.autoRotateSpeed = 0.35; }
     else if (m === 'top') { controls.target.set(0, 0, 0); camera.position.set(0, 62000 * kTop, 1); controls.enableRotate = false; }
     else {
       if (EXAG !== 1) setExag(1);
@@ -517,12 +517,12 @@ export function createScene(root, o) {
   }
   function loop() { frame(); raf = requestAnimationFrame(loop); }
 
-  resize(); setTerrainStyle(o.terrainStyle); press(['x1', 'x2', 'x3'], 'x' + EXAG); setMode(o.view);
+  resize(); setTerrainStyle(o.terrainStyle); press(['x1', 'x2', 'x3'], 'x' + EXAG); setMode(o.view, o.rotate);
 
   return {
     live, startDemo, setStatus, resize, frame,
     get source() { return source; },
-    getState() { return { view: mode, exaggeration: EXAG, terrainStyle: tStyle, showTags, selectId: selectedId }; },
+    getState() { return { view: mode, exaggeration: EXAG, terrainStyle: tStyle, showTags, selectId: selectedId, rotating: controls.autoRotate }; },
     start() { if (!raf) { resize(); raf = requestAnimationFrame(loop); } },
     stop() { if (raf) cancelAnimationFrame(raf); raf = 0; },
     dispose() { this.stop(); controls.dispose(); renderer.dispose(); renderer.forceContextLoss?.(); scene.traverse(x => { x.geometry?.dispose?.(); x.material?.dispose?.(); }); },

@@ -7,7 +7,7 @@ const lat = +P.get('lat'), lon = +P.get('lon');
 await customElements.whenDefined('airspace-3d-card');
 const el = document.createElement('airspace-3d-card');
 el.setConfig({ title: 'Airspace', height: '100vh', rings: [3, 5, 10], ring_unit: P.get('u') || 'mi', radius_km: +P.get('r') || 24, radius_wide_km: +P.get('wide') || 0, grid_m: +P.get('g') || 200,
-  view: P.get('view') || 'orbit', auto_rotate: false, demo: P.has('demo'), entity: P.get('entity') || 'sensor.flightradar24_current_in_area',
+  view: P.get('view') || 'orbit', auto_rotate: P.has('rot'), demo: P.has('demo'), entity: P.get('entity') || 'sensor.flightradar24_current_in_area',
   places: [{ name: 'Place A', lat: lat + 0.08, lon: lon + 0.1 }, { name: 'Place B', lat: lat - 0.1, lon: lon - 0.05 }] });
 document.body.appendChild(el);
 const mLon = 111320 * Math.cos(lat * Math.PI / 180);
