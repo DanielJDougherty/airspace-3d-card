@@ -30,6 +30,7 @@ export const HTML = `
   <div class="grp" role="group" aria-label="View"><span class="cap">View</span><button data-b="v-orbit" aria-pressed="true">Orbit</button><button data-b="v-house" aria-pressed="false">From home</button><button data-b="v-top" aria-pressed="false">Top</button></div>
   <div class="grp" role="group" aria-label="Vertical scale"><span class="cap">Vert</span><button data-b="x1">×1</button><button data-b="x2">×2</button><button data-b="x3">×3</button></div>
   <div class="grp" role="group" aria-label="Terrain style"><span class="cap">Terrain</span><button data-b="s-contour">Contour</button><button data-b="s-grid">Grid</button></div>
+  <div class="grp area" role="group" aria-label="Terrain area" hidden><span class="cap">Area</span><button data-b="a-small" aria-pressed="false"></button><button data-b="a-wide" aria-pressed="false"></button></div>
   <div class="grp" role="group" aria-label="Overlays"><button data-b="t-labels" aria-pressed="true">Tags</button></div>
   <a class="credit" href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain: Mapzen Terrain Tiles</a>
 </nav></div>`;
@@ -70,6 +71,7 @@ export const CSS = `
 .ticker .k{color:var(--a3d-muted)}
 .bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;pointer-events:none}
 .bar .grp{display:flex;gap:4px;pointer-events:auto;align-items:center}
+.bar .grp[hidden]{display:none}
 .bar .cap{color:var(--a3d-muted);font-size:10px;letter-spacing:.14em;margin-right:2px}
 .bar .credit{margin-left:auto;pointer-events:auto;font-size:9px;letter-spacing:.06em;color:var(--a3d-muted);opacity:.7;text-decoration:none;text-shadow:0 0 3px #000}
 .bar .credit[hidden]{display:none}
@@ -109,6 +111,7 @@ export function createScene(root, o) {
   }
   let EXAG = o.exaggeration || 2;
   const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const VH = o.viewHalf || HALF;   // camera and marker scale: stays the same when the terrain area changes
   q('h1').textContent = o.title;
 
   const canvas = q('.scope');
@@ -186,7 +189,8 @@ export function createScene(root, o) {
   const DS = Math.max(1, Math.round(1000 / STEP)), dotIdx = []; for (let j = 0; j < N; j += DS) for (let i = 0; i < N; i += DS) if (dem[j * N + i] > 0) dotIdx.push(j * N + i);
   const dotGeo = new THREE.BufferGeometry(); dotGeo.setAttribute('position', posAttr); dotGeo.setIndex(dotIdx);
   const dots = new THREE.Points(dotGeo, new THREE.PointsMaterial({ color: '#6ff5e4', size: 2, sizeAttenuation: false, transparent: true, opacity: 0.55, fog: true })); scene.add(dots);
-  function setTerrainStyle(t) { landGrid.visible = t === 'grid'; contours.visible = dots.visible = glowWide.visible = glowMid.visible = t === 'contour'; press(['s-contour', 's-grid'], 's-' + t); }
+  let tStyle = 'contour';
+  function setTerrainStyle(t) { tStyle = t; landGrid.visible = t === 'grid'; contours.visible = dots.visible = glowWide.visible = glowMid.visible = t === 'contour'; press(['s-contour', 's-grid'], 's-' + t); }
 
   /* Range rings */
   const RINGS = o.rings;
@@ -203,7 +207,7 @@ export function createScene(root, o) {
   drapeRings();
 
   /* Home marker, scaled to grid size */
-  const HS = HALF / 24000;
+  const HS = VH / 24000;
   const home = new THREE.Group(); scene.add(home);
   const hp = [[0, 0], [0, 450], [-90, 450], [0, 540], [0, 540], [90, 450], [90, 450], [0, 360], [0, 360], [-90, 450]].map(([x, y]) => new THREE.Vector3(x * HS, y * HS, 0));
   home.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(hp), new THREE.LineBasicMaterial({ color: '#eafff9' })));
@@ -220,7 +224,7 @@ export function createScene(root, o) {
 
   /* Traffic */
   const traffic = new Map();
-  let selectedId = null, showTags = true, source = 'wait';
+  let selectedId = null, showTags = o.showTags !== false, source = 'wait', pendingSel = o.selectId ?? null;
   const MAXA = 400;
   const ptsGeo = new THREE.BufferGeometry();
   const ptsPos = new Float32Array(MAXA * 3), ptsCol = new Float32Array(MAXA * 3);
@@ -299,7 +303,7 @@ export function createScene(root, o) {
     });
   }
   function startDemo(text) {
-    if (source !== 'demo') { for (const a of traffic.values()) a.el.remove(); traffic.clear(); select(null); ingest(demoFlights(0), Date.now(), true); source = 'demo'; }
+    if (source !== 'demo') { for (const a of traffic.values()) a.el.remove(); traffic.clear(); select(null); ingest(demoFlights(0), Date.now(), true); source = 'demo'; reselect(); }
     setStatus('demo', text || 'Demo traffic');
   }
   function recycleDemo(now) {
@@ -314,9 +318,11 @@ export function createScene(root, o) {
   function setStatus(state, text) { statusEl.dataset.state = state; statusText.textContent = text; }
   function live(flights, t, label) {
     if (source === 'demo') { for (const [id, a] of traffic) if (a.demo) { a.el.remove(); traffic.delete(id); } if (selectedId?.startsWith?.('demo-')) select(null); }
-    ingest(flights, t, false); source = 'live';
+    ingest(flights, t, false); source = 'live'; reselect();
     setStatus('live', 'Live · ' + label + ' · fix ' + new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
   }
+
+  function reselect() { if (pendingSel !== null && traffic.has(pendingSel)) select(pendingSel); pendingSel = null; }
 
   /* Selection card */
   const card = q('.card');
@@ -377,9 +383,9 @@ export function createScene(root, o) {
     mode = m; press(['v-orbit', 'v-house', 'v-top'], 'v-' + m);
     controls.enableZoom = controls.enablePan = controls.enableRotate = true; controls.minDistance = 50; controls.maxDistance = HALF * 6;
     controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI * 0.495; controls.autoRotate = false; camera.fov = 50;
-    const k = HALF / 24000;
+    const k = VH / 24000, kTop = HALF / 24000;
     if (m === 'orbit') { controls.target.set(0, homeY(), 0); camera.position.set(9000 * k, homeY() + 15000 * k, 27000 * k); controls.autoRotate = !prefersReduced && o.autoRotate; controls.autoRotateSpeed = 0.35; }
-    else if (m === 'top') { controls.target.set(0, 0, 0); camera.position.set(0, 62000 * k, 1); controls.enableRotate = false; }
+    else if (m === 'top') { controls.target.set(0, 0, 0); camera.position.set(0, 62000 * kTop, 1); controls.enableRotate = false; }
     else {
       if (EXAG !== 1) setExag(1);
       const eye = homeY() + EYE_M;
@@ -402,6 +408,11 @@ export function createScene(root, o) {
   B('x1').onclick = () => setExag(1); B('x2').onclick = () => setExag(2); B('x3').onclick = () => setExag(3);
   B('s-contour').onclick = () => setTerrainStyle('contour'); B('s-grid').onclick = () => setTerrainStyle('grid');
   B('t-labels').onclick = () => { showTags = !showTags; B('t-labels').setAttribute('aria-pressed', String(showTags)); };
+  B('t-labels').setAttribute('aria-pressed', String(showTags));
+  if (o.area) {
+    q('.grp.area').hidden = false;
+    for (const key of ['small', 'wide']) { const b = B('a-' + key); b.textContent = `${fmt(o.area[key] / UNIT[o.distUnit])} ${o.distUnit}`; b.setAttribute('aria-pressed', String(o.area.current === key)); b.title = `Terrain radius ${fmt(o.area[key] / 1000)} km`; b.onclick = () => { if (o.area.current !== key) o.area.onChange(key); }; }
+  }
   controls.addEventListener('start', () => { controls.autoRotate = false; });
   canvas.addEventListener('wheel', e => { if (mode !== 'house') return; e.preventDefault(); camera.fov = Math.min(75, Math.max(6, camera.fov * (e.deltaY > 0 ? 1.1 : 0.9))); camera.updateProjectionMatrix(); }, { passive: false });
 
@@ -511,6 +522,7 @@ export function createScene(root, o) {
   return {
     live, startDemo, setStatus, resize, frame,
     get source() { return source; },
+    getState() { return { view: mode, exaggeration: EXAG, terrainStyle: tStyle, showTags, selectId: selectedId }; },
     start() { if (!raf) { resize(); raf = requestAnimationFrame(loop); } },
     stop() { if (raf) cancelAnimationFrame(raf); raf = 0; },
     dispose() { this.stop(); controls.dispose(); renderer.dispose(); renderer.forceContextLoss?.(); scene.traverse(x => { x.geometry?.dispose?.(); x.material?.dispose?.(); }); },

@@ -1,8 +1,9 @@
 import { createScene, HTML, CSS } from './scene.js';
 import { loadDEM, flatDEM, DEFAULT_TERRAIN_URL } from './terrain.js';
 
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 const UNIT = { mi: 1609.344, km: 1000, nm: 1852 };
+const AREA_KEY = 'airspace-3d-card.area';
 const RING_STYLE = [{ c: '#ffb547', o: 0.55 }, { c: '#5fe3cf', o: 0.35 }, { c: '#5fe3cf', o: 0.28 }];
 
 class Airspace3DCard extends HTMLElement {
@@ -18,6 +19,7 @@ class Airspace3DCard extends HTMLElement {
       title: c.title ?? 'Airspace',
       latitude: c.latitude, longitude: c.longitude,
       radius_km: Math.min(80, Math.max(5, +c.radius_km || 24)),
+      radius_wide_km: c.radius_wide_km === false || c.radius_wide_km === 0 ? 0 : Math.min(80, Math.max(5, +c.radius_wide_km || 40)),
       grid_m: Math.min(1000, Math.max(50, +c.grid_m || 200)),
       height: c.height,
       rings: Array.isArray(c.rings) ? c.rings.map(Number).filter(x => x > 0) : [3, 5, 10],
@@ -83,6 +85,19 @@ class Airspace3DCard extends HTMLElement {
   }
   _teardown() { this._failed = null; this._gen = (this._gen || 0) + 1; this._sc?.dispose(); this._sc = null; this._building = false; this._stamp = ''; }
 
+  _hasArea() { const c = this._cfg; return !!c && c.radius_wide_km > c.radius_km; }
+  _area() {
+    if (!this._hasArea()) return 'small';
+    let v = null; try { v = localStorage.getItem(AREA_KEY); } catch { }
+    if (v === 'small' || v === 'wide') return v;
+    return window.innerWidth >= 800 ? 'wide' : 'small';
+  }
+  _setArea(v) {
+    try { localStorage.setItem(AREA_KEY, v); } catch { }
+    this._keep = this._sc?.getState?.() || null;
+    this._rebuild();
+  }
+
   _run() { if (!this._sc || window.__A3D_TEST) return; (this._connected && this._visible !== false && !document.hidden) ? this._sc.start() : this._sc.stop(); }
 
   _applyHeight() {
@@ -109,7 +124,8 @@ class Airspace3DCard extends HTMLElement {
       this._failed = hk; this._building = false; return;
     }
     this._failed = null;
-    const half = c.radius_km * 1000;
+    const area = this._area(), half = (area === 'wide' ? c.radius_wide_km : c.radius_km) * 1000;
+    const keep = this._keep || {}; this._keep = null;
     let t, note = '';
     this._status('wait', 'Loading terrain');
     try {
@@ -122,8 +138,10 @@ class Airspace3DCard extends HTMLElement {
     const rings = c.rings.slice(0, 6).map((r, k) => ({ r: r * UM, t: `${r} ${c.ring_unit.toUpperCase()}`, ...RING_STYLE[Math.min(k, 2)] }));
     try {
       this._sc = createScene(this._wrap, {
-        ...t, lat0, lon0, title: c.title, rings, places: c.places, homeLabel: c.home_label, exaggeration: c.exaggeration,
-        terrainStyle: c.terrain_style, view: c.view, autoRotate: c.auto_rotate, eyeHeightM: c.eye_height_ft * 0.3048,
+        ...t, lat0, lon0, title: c.title, rings, places: c.places, homeLabel: c.home_label, exaggeration: keep.exaggeration || c.exaggeration,
+        terrainStyle: keep.terrainStyle || c.terrain_style, view: keep.view || c.view, autoRotate: c.auto_rotate && !keep.view, eyeHeightM: c.eye_height_ft * 0.3048,
+        showTags: keep.showTags, selectId: keep.selectId, viewHalf: c.radius_km * 1000,
+        area: this._hasArea() ? { small: c.radius_km * 1000, wide: c.radius_wide_km * 1000, current: area, onChange: v => this._setArea(v) } : null,
         contourIntervalFt: c.contour_interval_ft, contourIndexEvery: c.contour_index_every, distUnit: c.ring_unit, ticker: c.ticker, preserve: !!window.__A3D_TEST
       });
     } catch (e) {

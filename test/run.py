@@ -63,5 +63,20 @@ with sync_playwright() as p:
       const d=document.createElement('airspace-3d-card'); d.setConfig({height:'300px',latitude:95,longitude:11}); document.body.appendChild(d); d.hass={config:{latitude:47,longitude:11},states:{}}; await new Promise(r=>setTimeout(r,300)); out.bad=st(d); d.remove();
       return out; })()""")
     res['location'] = {'loc': loc, 'errors': errs}
+    # area toggle: default by width, switch, state kept, choice remembered
+    AR = """(async()=>{ const R=()=>card.shadowRoot, out={}; const fr=async()=>{card._sc.frame(); await new Promise(r=>setTimeout(r,1100)); card._sc.frame();};
+      await fr(); out.first=card._sc.info.n; out.shown=!R().querySelector('.grp.area').hidden; out.labels=[...R().querySelectorAll('.grp.area button')].map(b=>b.textContent+(b.getAttribute('aria-pressed')==='true'?'*':''));
+      R().querySelector('[data-b=v-top]').click(); R().querySelector('[data-b=x3]').click(); R().querySelector('[data-b=s-grid]').click(); R().querySelector('.ticker button').click(); await fr(); const sel=R().querySelector('.card h2').textContent;
+      const other=R().querySelector('.grp.area button[aria-pressed=false]'); other.click(); await new Promise(r=>setTimeout(r,200)); await ready(); await fr();
+      out.second=card._sc.info.n; const st=card._sc.getState(); out.kept = st.view==='top' && st.exaggeration===3 && st.terrainStyle==='grid'; out.sel_kept = R().querySelector('.card h2')?.textContent===sel; out.saved=localStorage.getItem('airspace-3d-card.area');
+      out.labels2=[...R().querySelectorAll('.grp.area button')].map(b=>b.textContent+(b.getAttribute('aria-pressed')==='true'?'*':'')); return out; })()"""
+    area = {}
+    for name, size in [('pc', (1280, 760)), ('phone', (390, 760))]:
+        c2 = b.new_context(viewport={'width': size[0], 'height': size[1]}); p2 = c2.new_page(); e2 = []
+        p2.on('console', lambda m: e2.append(m.text) if m.type == 'error' else None); p2.on('pageerror', lambda e: e2.append('PAGEERR ' + str(e))); p2.route('**/elevation-tiles-prod/**', tile)
+        p2.goto('http://127.0.0.1:8765/test/index.html?lat=-33.96&lon=18.41&wide=40'); p2.evaluate('ready()'); area[name] = p2.evaluate(AR)
+        p2.screenshot(path=os.path.join(OUT, f'area-{name}.jpg'), type='jpeg', quality=80)
+        p2.reload(); p2.evaluate('ready()'); area[name]['after_reload_n'] = p2.evaluate('card._sc.info.n'); area[name]['errors'] = e2; c2.close()
+    res['area'] = {'area': area, 'errors': []}
     b.close()
 print(json.dumps(res, indent=1))

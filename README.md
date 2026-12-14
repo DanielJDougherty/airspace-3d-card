@@ -24,6 +24,7 @@ The card reads your home location from Home Assistant, downloads open elevation 
 - Selected aircraft: azimuth and elevation from home, slant range, height above home, terrain height below, track at altitude.
 - Three views: Orbit, From home (look around from above your house), Top.
 - Range rings in miles, kilometres or nautical miles.
+- Two terrain sizes with an Area switch. Each device remembers its own choice, so a phone can stay small while a PC shows more land.
 - three.js is bundled. No CDN is needed at run time.
 
 ## Requirements
@@ -81,7 +82,8 @@ The card works best as the only card in a **Panel** view.
 | `entity` | `sensor.flightradar24_current_in_area` | Sensor with a `flights` attribute. |
 | `title` | `Airspace` | Heading text. |
 | `latitude`, `longitude` | Home Assistant home | Centre of the model. |
-| `radius_km` | `24` | Half-width of the terrain square (5 to 80). |
+| `radius_km` | `24` | Half-width of the terrain square (5 to 80). This is the small size of the Area switch. |
+| `radius_wide_km` | `40` | Half-width of the large size of the Area switch (5 to 80). The switch shows only when this is larger than `radius_km`. Set `0` to hide the switch. |
 | `grid_m` | `200` | Terrain grid spacing in metres (50 to 1000). |
 | `rings` | `[3, 5, 10]` | Range ring radii. |
 | `ring_unit` | `mi` | `mi`, `km` or `nm`. Also used for distances in the ticker and data card. |
@@ -112,10 +114,19 @@ places:
   - { name: Summit, lat: 47.3122, lon: 11.3826 }
 ```
 
+## Terrain area
+
+The Area buttons in the bottom bar switch between `radius_km` and `radius_wide_km`. The labels show the two sizes in your ring unit.
+
+- The choice is kept in the browser, for each device separately. On first use the card picks the large size on screens 800 px wide or more, and the small size on narrower screens.
+- The large size draws about 2.7 times as many lines as the small size at the defaults. If a phone feels slow, use the small size.
+- Switching rebuilds the terrain in about a second. The first use of a size downloads its tiles (about 2 MB for 40 km).
+- The view, vertical scale, terrain style and selected aircraft are kept. The altitude track of the selected aircraft starts again.
+
 ## Terrain data
 
 - Source: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, hosted on AWS Open Data), Terrarium format. No key or account.
-- The browser downloads the tiles that cover your area (about 4 to 12 tiles, less than 1 MB at the defaults), resamples them to the grid, and keeps the result in the browser (IndexedDB). Later loads do not download again.
+- The browser downloads the tiles that cover your area (about 4 to 16 tiles, 1 to 2 MB at the defaults), resamples them to the grid, and keeps the result in the browser (IndexedDB). Later loads do not download again.
 - If the download fails, the card draws flat terrain and says so in the status line.
 
 ### Privacy
