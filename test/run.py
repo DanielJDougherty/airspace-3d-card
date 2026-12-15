@@ -33,7 +33,7 @@ with sync_playwright() as p:
         "(()=>{card.shadowRoot.querySelector('.ticker button').click(); card._sc.frame(); return card.shadowRoot.querySelector('.card h2')?.textContent})()",
         "(()=>{card.shadowRoot.querySelector('[data-b=v-top]').click(); return 1})()",
         "(()=>{card.shadowRoot.querySelector('[data-b=v-house]').click(); return 1})()",
-        "(()=>{card.shadowRoot.querySelector('[data-b=v-orbit]').click(); card.shadowRoot.querySelector('[data-b=s-grid]').click(); card.shadowRoot.querySelector('[data-b=x3]').click(); return 1})()"])
+        "(()=>{card.shadowRoot.querySelector('[data-b=v-orbit]').click(); card.shadowRoot.querySelector('[data-b=s-grid]').click(); card.shadowRoot.querySelector('[data-b=x2a]').click(); return 1})()"])
     res['cape']['tiles'] = len(tile_reqs); tile_reqs.clear()
     run('cape2', 'lat=-33.96&lon=18.41', [F]); res['cape2']['tiles_second_load'] = len(tile_reqs); tile_reqs.clear()
     run('alps', 'lat=47.27&lon=11.39&u=km&r=30', [F, TK])
@@ -66,9 +66,9 @@ with sync_playwright() as p:
     # area toggle: default by width, switch, state kept, choice remembered
     AR = """(async()=>{ const R=()=>card.shadowRoot, out={}; const fr=async()=>{card._sc.frame(); await new Promise(r=>setTimeout(r,1100)); card._sc.frame();};
       await fr(); out.first=card._sc.info.n; out.shown=!R().querySelector('.grp.area').hidden; out.labels=[...R().querySelectorAll('.grp.area button')].map(b=>b.textContent+(b.getAttribute('aria-pressed')==='true'?'*':''));
-      R().querySelector('[data-b=v-top]').click(); R().querySelector('[data-b=x3]').click(); R().querySelector('[data-b=s-grid]').click(); R().querySelector('.ticker button').click(); await fr(); const sel=R().querySelector('.card h2').textContent;
+      R().querySelector('[data-b=v-top]').click(); R().querySelector('[data-b=x2a]').click(); R().querySelector('[data-b=s-grid]').click(); R().querySelector('.ticker button').click(); await fr(); const sel=R().querySelector('.card h2').textContent;
       const other=R().querySelector('.grp.area button[aria-pressed=false]'); other.click(); await new Promise(r=>setTimeout(r,200)); await ready(); await fr();
-      out.second=card._sc.info.n; const st=card._sc.getState(); out.kept = st.view==='top' && st.exaggeration===3 && st.terrainStyle==='grid'; out.sel_kept = R().querySelector('.card h2')?.textContent===sel; out.saved=localStorage.getItem('airspace-3d-card.area');
+      out.second=card._sc.info.n; const st=card._sc.getState(); out.kept = st.view==='top' && st.vmode==='x2a' && st.terrainStyle==='grid'; out.sel_kept = R().querySelector('.card h2')?.textContent===sel; out.saved=localStorage.getItem('airspace-3d-card.area');
       out.labels2=[...R().querySelectorAll('.grp.area button')].map(b=>b.textContent+(b.getAttribute('aria-pressed')==='true'?'*':'')); return out; })()"""
     area = {}
     for name, size in [('pc', (1280, 760)), ('phone', (390, 760))]:

@@ -8,7 +8,14 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 
 const FT = 0.3048, KT = 0.514444, M_LAT = 111320;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (n, d = 0) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+let NUM_LOC, NUM_GROUP = true;
+/* Number format from the user's Home Assistant profile (language, system, 1,234.5 / 1.234,5 / 1 234,5 / none). */
+export function setNumberFormat(loc) {
+  const f = loc?.number_format, lang = loc?.language;
+  NUM_GROUP = f !== 'none';
+  NUM_LOC = f === 'comma_decimal' ? 'en-US' : f === 'decimal_comma' ? 'de' : f === 'space_comma' ? 'fr' : f === 'system' ? undefined : lang || undefined;
+}
+const fmt = (n, d = 0) => { try { return Number(n).toLocaleString(NUM_LOC, { maximumFractionDigits: d, minimumFractionDigits: d, useGrouping: NUM_GROUP }); } catch { return Number(n).toFixed(d); } };
 const UNIT = { mi: 1609.344, km: 1000, nm: 1852 };
 
 /* Drawn placeholder pictures for demo traffic. Real traffic uses the photo URL supplied by the data source. */
@@ -33,13 +40,14 @@ export const HTML = `
   <div class="note" aria-live="polite"></div>
   <div class="wl"></div>
 </div>
+<div class="help" hidden role="dialog" aria-label="Help"><div class="marks"></div><div class="key"></div></div>
 <div class="bot"><div class="ticker" aria-label="Nearest aircraft"></div>
 <nav class="bar" aria-label="View controls">
-  <div class="grp" role="group" aria-label="View"><span class="cap">View</span><button data-b="v-orbit" aria-pressed="true">Orbit</button><button data-b="v-house" aria-pressed="false">From home</button><button data-b="v-top" aria-pressed="false">Top</button></div>
-  <div class="grp" role="group" aria-label="Vertical scale"><span class="cap">Vert</span><button data-b="x1">×1</button><button data-b="x2">×2</button><button data-b="x3">×3</button></div>
-  <div class="grp" role="group" aria-label="Terrain style"><span class="cap">Terrain</span><button data-b="s-contour">Contour</button><button data-b="s-grid">Grid</button></div>
-  <div class="grp area" role="group" aria-label="Terrain area" hidden><span class="cap">Area</span><button data-b="a-small" aria-pressed="false"></button><button data-b="a-wide" aria-pressed="false"></button></div>
-  <div class="grp" role="group" aria-label="Traffic"><button data-b="t-labels" aria-pressed="false" aria-haspopup="dialog" aria-expanded="false">Traffic</button></div>
+  <div class="grp" role="group" aria-label="View"><button data-b="v-orbit" aria-pressed="true">Orbit</button><button data-b="v-house" aria-pressed="false">From home</button><button data-b="v-top" aria-pressed="false">Top</button></div>
+  <div class="grp" role="group" aria-label="Vertical scale"><button data-b="x1" title="True scale">×1</button><button data-b="xa" title="Vertical scale set from the land in view">Auto</button><button data-b="x2a" title="Twice the auto scale">Auto ×2</button></div>
+  <div class="grp" role="group" aria-label="Terrain style"><button data-b="s-contour">Contour</button><button data-b="s-grid">Grid</button></div>
+  <div class="grp area" role="group" aria-label="Terrain area" hidden><button data-b="a-small" aria-pressed="false"></button><button data-b="a-wide" aria-pressed="false"></button></div>
+  <div class="grp" role="group" aria-label="Traffic"><button data-b="t-labels" aria-pressed="false" aria-haspopup="dialog" aria-expanded="false">Traffic</button><button data-b="help" class="qm" aria-pressed="false" aria-haspopup="dialog" aria-expanded="false" aria-label="Help: what the controls do" title="Help">?</button></div>
   <a class="credit" href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain: Mapzen Terrain Tiles</a>
 </nav></div>`;
 
@@ -127,6 +135,24 @@ button:focus-visible,.lbl:focus-visible{outline:2px solid var(--a3d-white);outli
 .wrap.narrow .card{top:auto;left:16px;width:auto;bottom:104px;max-height:44%}
 .wrap.narrow .bar{gap:6px 8px}.wrap.narrow .bar .cap{display:none}.wrap.narrow .bar button{padding:6px 8px;font-size:10px}
 .wrap.narrow .tl h1{font-size:13px}
+.bar .qm{min-width:30px;padding:6px 0;font-weight:700;letter-spacing:0}
+.help{position:absolute;inset:0;z-index:5;background:rgba(3,8,9,.55)}
+.help[hidden]{display:none}
+.help .box{position:absolute;border:1px dashed var(--a3d-white);border-radius:3px;pointer-events:none;box-sizing:border-box}
+.help .n{position:absolute;width:18px;height:18px;border-radius:50%;background:var(--a3d-white);color:var(--a3d-bg);font:700 11px/18px var(--a3d-font-data);text-align:center;pointer-events:none;box-shadow:0 0 0 2px var(--a3d-bg)}
+.help .key{position:absolute;right:16px;top:12px;width:360px;max-width:calc(100% - 32px);max-height:calc(100% - 150px);overflow:auto;box-sizing:border-box;background:var(--a3d-panel);border:1px solid var(--a3d-line);padding:10px 14px 12px;font-size:12px;line-height:1.4;color:var(--a3d-text)}
+.help .key header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.help .key h2{margin:0;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--a3d-white)}
+.help .key h3{margin:10px 0 4px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--a3d-muted);font-weight:400}
+.help .key ol,.help .key ul{margin:0;padding:0;list-style:none;display:grid;gap:5px}
+.help .key li{display:grid;grid-template-columns:20px 1fr;gap:6px;align-items:start}
+.help .key ul li{grid-template-columns:118px 1fr}
+.help .key li i{font-style:normal;width:16px;height:16px;border-radius:50%;background:var(--a3d-white);color:var(--a3d-bg);font:700 10px/16px var(--a3d-font-data);text-align:center;margin-top:1px}
+.help .key b{color:var(--a3d-white);font-weight:400}
+.help .key code{font-family:var(--a3d-font-data);color:var(--a3d-amber);font-size:11px}
+.help .key a{color:var(--a3d-grid)}
+.help .key button{font-family:var(--a3d-font-ui);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--a3d-text);background:none;border:1px solid var(--a3d-line);padding:3px 8px;cursor:pointer}
+.wrap.narrow .help .key{left:12px;right:12px;width:auto;max-width:none;top:64px;max-height:calc(100% - 64px - 150px)}
 `;
 
 export function createScene(root, o) {
@@ -145,7 +171,10 @@ export function createScene(root, o) {
     const i = Math.min(N - 2, Math.floor(fi)), j = Math.min(N - 2, Math.floor(fj)), a = fi - i, b = fj - j;
     return elevAt(i, j) * (1 - a) * (1 - b) + elevAt(i + 1, j) * a * (1 - b) + elevAt(i, j + 1) * (1 - a) * b + elevAt(i + 1, j + 1) * a * b;
   }
-  let EXAG = o.exaggeration || (MAX_E < 1000 ? 3 : 2);   // auto: low hills get more vertical scale
+  /* Auto vertical scale: the same apparent steepness everywhere. Relief x scale / area width is about 6 %, rounded to 0.5, from 1 to 10. */
+  const AUTO_E = o.exaggeration || Math.min(10, Math.max(1, Math.round(2 * 0.06 * 2 * HALF / Math.max(RELIEF, 1)) / 2));
+  const V_OF = { x1: 1, xa: AUTO_E, x2a: Math.min(20, AUTO_E * 2) };
+  let vmode = V_OF[o.vmode] ? o.vmode : 'xa', EXAG = V_OF[vmode];
   const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const C_HL = new THREE.Color('#ff5fd2'); try { if (o.highlightColor) C_HL.set(o.highlightColor); } catch { }
   const C_HL_DROP = C_HL.clone().multiplyScalar(0.42);
@@ -452,7 +481,7 @@ export function createScene(root, o) {
     if (m === 'orbit') { controls.target.set(0, homeY(), 0); camera.position.set(9000 * k, homeY() + 15000 * k, 27000 * k); controls.autoRotate = !prefersReduced && o.autoRotate && rotate !== false; controls.autoRotateSpeed = 0.35; }
     else if (m === 'top') { controls.target.set(0, 0, 0); camera.position.set(0, 62000 * kTop, 1); controls.enableRotate = false; }
     else {
-      if (EXAG !== 1) setExag(1);
+      if (vmode !== 'x1') setExag('x1');
       const eye = homeY() + EYE_M;
       camera.position.set(0, eye, 0); controls.target.set(0, eye + 0.6 * Math.tan(4 * Math.PI / 180), -0.6);
       controls.enableZoom = false; controls.enablePan = false; controls.minDistance = 0.01; controls.maxDistance = 2; controls.minPolarAngle = 0.05; controls.maxPolarAngle = Math.PI * 0.62;
@@ -462,15 +491,15 @@ export function createScene(root, o) {
     home.visible = m !== 'house'; homeEl.hidden = m === 'house'; ringEls.forEach(e => { e.hidden = m === 'house'; });
     camera.updateProjectionMatrix(); controls.update();
   }
-  function setExag(x) {
-    const ratio = x / EXAG, dir = controls.target.clone().sub(camera.position); EXAG = x; press(['x1', 'x2', 'x3'], 'x' + x);
+  function setExag(vm) {
+    const x = V_OF[vm], ratio = x / EXAG, dir = controls.target.clone().sub(camera.position); vmode = vm; EXAG = x; press(['x1', 'xa', 'x2a'], vm);
     applyHeights(); applyContourHeights(); applyGlow(); solidGeo.computeBoundingSphere(); lineGeo.computeBoundingSphere(); seaGeo.computeBoundingSphere(); drapeRings(); placeHome();
     if (mode === 'house') { camera.position.y = homeY() + EYE_M; controls.target.copy(camera.position).add(dir); }
     else { controls.target.y *= ratio; camera.position.y *= ratio; }
     controls.update();
   }
   B('v-orbit').onclick = () => setMode('orbit'); B('v-house').onclick = () => setMode('house'); B('v-top').onclick = () => setMode('top');
-  B('x1').onclick = () => setExag(1); B('x2').onclick = () => setExag(2); B('x3').onclick = () => setExag(3);
+  B('x1').onclick = () => setExag('x1'); B('xa').onclick = () => setExag('xa'); B('x2a').onclick = () => setExag('x2a');
   B('s-contour').onclick = () => setTerrainStyle('contour'); B('s-grid').onclick = () => setTerrainStyle('grid');
   /* The Traffic button opens a panel: tags on or off, all or watched only, and the watched flights. The button is lit while the panel is open. */
   const pop = q('.pop'), wl = q('.wl'), noteEl = q('.note'), addForm = q('form.add'), addInput = addForm.querySelector('input');
@@ -486,7 +515,7 @@ export function createScene(root, o) {
     if (v) { pop.style.bottom = (root.clientHeight - q('.bot').offsetTop + 8) + 'px'; noteEl.textContent = ''; renderWatch(); }
   }
   addForm.hidden = !o.watch?.canAdd;
-  B('t-labels').onclick = () => openPop(pop.hidden);
+  B('t-labels').onclick = () => { openHelp(false); openPop(pop.hidden); };
   B('tg-on').onclick = () => setTags(true); B('tg-off').onclick = () => setTags(false); B('pop-close').onclick = () => openPop(false);
   B('fc-all').onclick = () => setFocus(false); B('fc-hl').onclick = () => setFocus(true);
   for (const ev of ['keydown', 'keyup', 'keypress']) addInput.addEventListener(ev, e => e.stopPropagation());
@@ -509,6 +538,55 @@ export function createScene(root, o) {
 
   let downAt = null;
   canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; if (!pop.hidden) openPop(false); });
+
+  /* Help: a key that points at each control, so the bar needs no captions. */
+  const HELP = [
+    ['.tl .sub', 'Summary', 'Aircraft count, watched count, aircraft inside the first ring, ground height at home, vertical scale.'],
+    ['.status', 'Status', 'Data source and time of the last position fix. Red means a problem; the text says what.'],
+    ['.ticker', 'Ticker', 'Nearest aircraft: distance and direction from home, altitude, angle above the horizon. Tap one to select it.'],
+    ['[aria-label="View"]', 'View', '<b>Orbit</b> turns slowly around home until you touch it. <b>From home</b> looks around from above your house. <b>Top</b> is a map view.'],
+    ['[aria-label="Vertical scale"]', 'Vertical scale', '<b>×1</b> is true scale. <b>Auto</b> stretches heights so low hills and high mountains look equally steep. <b>Auto ×2</b> doubles that.'],
+    ['[aria-label="Terrain style"]', 'Terrain style', 'Contour lines or a wireframe grid.'],
+    ['.grp.area', 'Area', 'Small or large terrain square. Each device keeps its own choice.'],
+    ['[data-b="t-labels"]', 'Traffic', 'Tags on or off, all aircraft or watched only, and the list of watched flights.'],
+    ['[data-b="help"]', 'Help', 'This key.']];
+  const helpEl = q('.help'), marks = q('.help .marks'), keyEl = q('.help .key');
+  let helpVis = [];
+  function placeMarks() {
+    const wr = root.getBoundingClientRect(); let html = '', lastTop = null;
+    helpVis.forEach(([el], i) => {
+      const r = el.getBoundingClientRect(), x = r.left - wr.left, y = r.top - wr.top, pad = 3;
+      html += `<div class="box" style="left:${x - pad}px;top:${y - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px"></div>`;
+      const top = y < 90; let nx = top ? Math.min(wr.width - 20, x + r.width + 6) : Math.max(2, x - 9); const ny = top ? y + r.height / 2 - 9 : Math.max(2, y - 9);
+      if (top) { if (lastTop && Math.abs(ny - lastTop[1]) < 20 && Math.abs(nx - lastTop[0]) < 20) nx = lastTop[0] + 22; lastTop = [nx, ny]; }
+      html += `<div class="n" style="left:${nx}px;top:${ny}px">${i + 1}</div>`;
+    });
+    marks.innerHTML = html;
+  }
+  function openHelp(v) {
+    if (v) {
+      openPop(false);
+      helpVis = HELP.map(([sel, t, d]) => [q(sel), t, d]).filter(([el]) => el && !el.closest('[hidden]') && el.getClientRects().length && el.offsetWidth);
+      keyEl.innerHTML = `<header><h2>What's what</h2><button data-b="help-close">Close</button></header>
+        <ol>${helpVis.map(([, t, d], i) => `<li><i>${i + 1}</i><span><b>${t}.</b> ${d}</span></li>`).join('')}</ol>
+        <h3>Settings</h3><p style="margin:0">Range rings, distance units, area sizes, place labels and the title are card settings. Edit the dashboard, open this card and change its YAML. <a href="https://github.com/Eastyuk/airspace-3d-card#configuration" target="_blank" rel="noopener">All options</a></p>
+        <h3>Aircraft</h3><ul>
+        <li><code>BAW123</code><span>Callsign. Tap it, or the marker, for the data card.</span></li>
+        <li><code>350↓ 420</code><span>Altitude in hundreds of feet, climbing ↑ or descending ↓, ground speed in knots.</span></li>
+        <li><span>Lines</span><span>The vertical line drops to the ground point. The short line ahead is one minute of travel.</span></li></ul>
+        <h3>Move the view</h3><ul>
+        <li><span>Drag</span><span>Turn the view.</span></li>
+        <li><span>Wheel / pinch</span><span>Zoom.</span></li>
+        <li><span>Right drag / 2 fingers</span><span>Move the view sideways.</span></li></ul>
+`;
+      keyEl.querySelector('[data-b="help-close"]').onclick = () => openHelp(false);
+    }
+    helpEl.hidden = !v; B('help').setAttribute('aria-pressed', String(v)); B('help').setAttribute('aria-expanded', String(v));
+    if (v) placeMarks(); else marks.innerHTML = '';
+  }
+  B('help').onclick = () => openHelp(helpEl.hidden);
+  helpEl.addEventListener('pointerdown', e => { if (!keyEl.contains(e.target)) openHelp(false); });
+  root.addEventListener('keydown', e => { if (e.key === 'Escape' && !helpEl.hidden) openHelp(false); });
   canvas.addEventListener('pointerup', e => {
     if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
     const rc = canvas.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top;
@@ -532,6 +610,7 @@ export function createScene(root, o) {
     renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
     lineMats.forEach(m => m.resolution.set(W, H)); glowMats.forEach(m => m.resolution.set(W, H));
     root.classList.toggle('narrow', W < 640);
+    if (helpEl && !helpEl.hidden) placeMarks();
   }
   const sub = q('.sub');
   const R0 = RINGS[0];
@@ -612,23 +691,23 @@ export function createScene(root, o) {
     const dist = camera.position.distanceTo(controls.target);
     if (mode === 'house') { scene.fog.near = HALF * 0.5; scene.fog.far = HALF * 3; }
     else { scene.fog.near = dist * 0.7; scene.fog.far = dist * 2.6 + HALF; }
-    if (tnow - lastSub > 1000) { lastSub = tnow; sub.textContent = `${traffic.size} aircraft${lastHl ? ` · ${lastHl} watched${focusOn ? ' only shown' : ''}` : ''}${R0 ? ` · ${inner} within ${R0.t.toLowerCase()}` : ''} · home ${fmt(HOME_ELEV / FT)} ft · ${mode === 'house' ? `eye +${fmt(EYE_M / FT)} ft · scroll to zoom` : 'vert ×' + EXAG}`; }
+    if (tnow - lastSub > 1000) { lastSub = tnow; sub.textContent = `${traffic.size} aircraft${lastHl ? ` · ${lastHl} watched${focusOn ? ' only shown' : ''}` : ''}${R0 ? ` · ${inner} within ${R0.t.toLowerCase()}` : ''} · home ${fmt(HOME_ELEV / FT)} ft · ${mode === 'house' ? `eye +${fmt(EYE_M / FT)} ft · scroll to zoom` : 'vert ×' + fmt(EXAG, EXAG % 1 ? 1 : 0)}`; }
     if (tnow - lastCard > 1000) { lastCard = tnow; renderCard(false); }
     controls.update();
     renderer.render(scene, camera);
   }
   function loop() { frame(); raf = requestAnimationFrame(loop); }
 
-  resize(); setTerrainStyle(o.terrainStyle); press(['x1', 'x2', 'x3'], 'x' + EXAG); setMode(o.view, o.rotate);
+  resize(); setTerrainStyle(o.terrainStyle); press(['x1', 'xa', 'x2a'], vmode); setMode(o.view, o.rotate);
 
   return {
     live, startDemo, setStatus, resize, frame,
     get source() { return source; },
     setWatch(list) { watch = Array.isArray(list) ? list : []; if (!pop.hidden) renderWatch(); else watchKey = null; },
-    getState() { return { view: mode, exaggeration: EXAG, terrainStyle: tStyle, showTags, focus, selectId: selectedId, rotating: controls.autoRotate }; },
+    getState() { return { view: mode, vmode, exaggeration: EXAG, terrainStyle: tStyle, showTags, focus, selectId: selectedId, rotating: controls.autoRotate }; },
     start() { if (!raf) { resize(); raf = requestAnimationFrame(loop); } },
     stop() { if (raf) cancelAnimationFrame(raf); raf = 0; },
     dispose() { this.stop(); controls.dispose(); renderer.dispose(); renderer.forceContextLoss?.(); scene.traverse(x => { x.geometry?.dispose?.(); x.material?.dispose?.(); }); },
-    info: { homeElev: HOME_ELEV, maxElev: MAX_E, minElev: MIN_E, n: N, contourFt: CI_FT, indexEvery: IDXN, exag: EXAG, segs: cLev.length / 2 }
+    info: { homeElev: HOME_ELEV, maxElev: MAX_E, minElev: MIN_E, n: N, contourFt: CI_FT, indexEvery: IDXN, exag: EXAG, autoExag: AUTO_E, segs: cLev.length / 2 }
   };
 }

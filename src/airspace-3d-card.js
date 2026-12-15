@@ -1,4 +1,4 @@
-import { createScene, HTML, CSS } from './scene.js';
+import { createScene, setNumberFormat, HTML, CSS } from './scene.js';
 import { loadDEM, flatDEM, DEFAULT_TERRAIN_URL } from './terrain.js';
 
 const VERSION = '0.2.0';
@@ -28,7 +28,7 @@ class Airspace3DCard extends HTMLElement {
       ring_unit: unit,
       places: Array.isArray(c.places) ? c.places.filter(p => p && p.name && isFinite(+p.lat) && isFinite(+p.lon)) : [],
       home_label: c.home_label ?? 'Home',
-      exaggeration: [1, 2, 3].includes(+c.exaggeration) ? +c.exaggeration : 0,
+      exaggeration: +c.exaggeration >= 1 && +c.exaggeration <= 20 ? +c.exaggeration : 0,
       terrain_style: c.terrain_style === 'grid' ? 'grid' : 'contour',
       view: ['orbit', 'top', 'house'].includes(c.view) ? c.view : 'orbit',
       auto_rotate: c.auto_rotate !== false,
@@ -150,8 +150,9 @@ class Airspace3DCard extends HTMLElement {
     const UM = UNIT[c.ring_unit];
     const rings = c.rings.slice(0, 6).map((r, k) => ({ r: r * UM, t: `${r} ${c.ring_unit.toUpperCase()}`, ...RING_STYLE[Math.min(k, 2)] }));
     try {
+      setNumberFormat(this._hass?.locale);
       this._sc = createScene(this._wrap, {
-        ...t, lat0, lon0, title: c.title, rings, places: c.places, homeLabel: c.home_label, exaggeration: keep.exaggeration || c.exaggeration,
+        ...t, lat0, lon0, title: c.title, rings, places: c.places, homeLabel: c.home_label, exaggeration: c.exaggeration, vmode: keep.vmode,
         terrainStyle: keep.terrainStyle || c.terrain_style, view: keep.view || c.view, autoRotate: c.auto_rotate, rotate: keep.rotating, eyeHeightM: c.eye_height_ft * 0.3048,
         showTags: keep.showTags, focus: keep.focus, selectId: keep.selectId, viewHalf: c.radius_km * 1000,
         area: this._hasArea() ? { small: c.radius_km * 1000, wide: c.radius_wide_km * 1000, current: area, onChange: v => this._setArea(v) } : null,
