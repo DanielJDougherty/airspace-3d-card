@@ -90,5 +90,24 @@ with sync_playwright() as p:
     p3.evaluate(OB); rot['orbit_button_restarts'] = p3.evaluate(ST)
     p3.evaluate("card.shadowRoot.querySelector('[data-b=v-top]').click()"); rot['top'] = p3.evaluate(ST); p3.evaluate(SW); p3.evaluate(OB); rot['orbit_after_top_and_switch'] = p3.evaluate(ST)
     res['rotation'] = {'rot': rot, 'errors': e3}; c3.close()
+    # watched flights: highlight from the watch entity and the config list, ticker order, tags panel, add and remove
+    c4 = b.new_context(viewport={'width': 1280, 'height': 760}); p4 = c4.new_page(); e4 = []
+    p4.on('console', lambda m: e4.append(m.text) if m.type == 'error' else None); p4.on('pageerror', lambda e: e4.append('PAGEERR ' + str(e))); p4.route('**/elevation-tiles-prod/**', tile)
+    p4.goto('http://127.0.0.1:8765/test/index.html?lat=-33.96&lon=18.41&watch=1&hl=n504x,ZZ1'); p4.evaluate('ready()')
+    W = p4.evaluate("""(async()=>{ const R=()=>card.shadowRoot, out={}; const fr=async()=>{card._sc.frame(); await new Promise(r=>setTimeout(r,1100)); card._sc.frame();};
+      await fr(); const tk=()=>[...R().querySelectorAll('.ticker button')].map(b=>(b.classList.contains('hl')?'*':'')+b.textContent.slice(0,34));
+      out.ticker=tk(); out.sub=R().querySelector('.sub').textContent.slice(0,46);
+      out.hl_tags=[...R().querySelectorAll('.lbl.hl')].map(l=>l.textContent.slice(0,6)).sort();
+      R().querySelector('[data-b=t-labels]').click(); out.pop_open=!R().querySelector('.pop').hidden; out.add_form=!R().querySelector('form.add').hidden;
+      out.list=[...R().querySelectorAll('.pop .w')].map(w=>w.textContent.replace(/\\s+/g,' ').trim());
+      R().querySelector('[data-b=tg-off]').click(); await fr(); out.tags_off_visible=[...R().querySelectorAll('.lbl')].filter(l=>l.style.display!=='none').map(l=>l.textContent.slice(0,6)).sort();
+      const inp=R().querySelector('.pop input'); inp.value=' ba-285 '; R().querySelector('form.add').requestSubmit(); out.note=R().querySelector('.note').textContent.slice(0,12);
+      R().querySelector('.pop .wx').click(); out.calls=window.calls.map(c=>c[0]+'.'+c[1]+' '+c[2].entity_id.split('.')[1]+'='+c[2].value);
+      R().querySelectorAll('.pop .wsel')[1].click(); await fr(); out.far_card=[R().querySelector('.card h2')?.textContent, ...[...R().querySelectorAll('.card dd')].slice(0,2).map(d=>d.textContent), [...R().querySelectorAll('.card dt')].map(d=>d.textContent).includes('ETA')];
+      setHass(0, ['far1']); await fr(); out.after_remove_list=[...R().querySelectorAll('.pop .w')].length; out.after_remove_ticker=tk().slice(0,3);
+      R().querySelector('[data-b=pop-close]').click(); out.pop_closed=R().querySelector('.pop').hidden; return out; })()""")
+    p4.evaluate("(async()=>{card.shadowRoot.querySelector('[data-b=tg-on]').click(); card.shadowRoot.querySelector('[data-b=t-labels]').click(); card._sc.frame();})()")
+    p4.screenshot(path=os.path.join(OUT, 'watch.jpg'), type='jpeg', quality=85)
+    res['watch'] = {'watch': W, 'errors': e4}; c4.close()
     b.close()
 print(json.dumps(res, indent=1))

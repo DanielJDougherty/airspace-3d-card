@@ -24,6 +24,7 @@ The card reads your home location from Home Assistant, downloads open elevation 
 - Selected aircraft: azimuth and elevation from home, slant range, height above home, terrain height below, track at altitude.
 - Three views: Orbit, From home (look around from above your house), Top.
 - Range rings in miles, kilometres or nautical miles.
+- Watched flights: pick out chosen aircraft by flight number, callsign or tail number. They get their own colour, are always labelled, and come first in the ticker. Add them from the card itself or from the config.
 - Two terrain sizes with an Area switch. Each device remembers its own choice, so a phone can stay small while a PC shows more land.
 - three.js is bundled. No CDN is needed at run time.
 
@@ -100,6 +101,10 @@ The card works best as the only card in a **Panel** view.
 | `home_label` | `Home` | Label on the home marker. |
 | `terrain_url` | AWS Terrain Tiles | Terrarium-encoded tile URL template with `{z}/{x}/{y}`. |
 | `terrain_zoom` | auto | Tile zoom level. |
+| `highlight` | none | List of flight numbers, callsigns or registrations to watch, for example `[BA285, N123AB]`. Case, spaces and dashes do not matter. |
+| `highlight_color` | `#ff5fd2` | Colour for watched aircraft. A hex colour or a colour name. |
+| `highlight_entity` | auto | Sensor with a `flights` attribute that lists watched flights. Auto uses the Flightradar24 integration's "Additional tracked" sensor when it exists. Set `false` to turn it off. |
+| `track_entity`, `untrack_entity` | auto | Text entities that add a flight to, and remove a flight from, the integration's watch list. Auto uses the Flightradar24 integration's "Add to track" and "Remove from track". Set `false` to hide the entry box. |
 | `demo` | `false` | Show demo traffic and ignore the sensor. Demo aircraft use drawn placeholder pictures. |
 
 Example with labels:
@@ -113,6 +118,28 @@ places:
   - { name: Airport, lat: 47.2602, lon: 11.3439 }
   - { name: Summit, lat: 47.3122, lon: 11.3826 }
 ```
+
+## Watched flights
+
+Use this to spot one aircraft among the rest, for example when someone you know is flying in.
+
+**From the card.** Press **Tags** in the bottom bar. The panel has the tags switch, an entry box and the watch list. Type a flight number (`BA285`), a callsign or a tail number (`G-XLEE`) and press Add. The card sends it to the Flightradar24 integration's watch list, so every device shows it. Press × to stop watching.
+
+**From the config.** `highlight: [BA285, N123AB]` marks those aircraft whenever they are in your area. These entries show as "config" in the panel and are changed in the config only.
+
+What a watched aircraft gets:
+
+- Its own colour for the marker, lines and tag, and a thin trail at altitude.
+- A tag even when Tags is off.
+- First place in the ticker, with flight number and callsign.
+
+Things to know:
+
+- The integration follows a watched flight anywhere in the world, not only inside your area. A far flight shows in the ticker with its distance and bearing, and its data card shows the ETA. It is drawn over the terrain when it comes into view.
+- Flight number and callsign often differ (`BA285` flies as `BAW5L`). The card matches on flight number, callsign and registration.
+- If Flightradar24 does not find what you typed, nothing is added and there is no error. Check the spelling, or wait until the flight is airborne.
+- The entry box changes the integration's watch list in Home Assistant. It is shared by all users and devices.
+- Without the Flightradar24 integration's watch list entities, the entry box is hidden and only `highlight` works.
 
 ## Terrain area
 

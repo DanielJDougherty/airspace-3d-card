@@ -1,9 +1,11 @@
 import { createScene, HTML, CSS } from './scene.js';
 import { loadDEM, flatDEM, DEFAULT_TERRAIN_URL } from './terrain.js';
 
-const VERSION = '0.1.4';
+const VERSION = '0.2.0';
 const UNIT = { mi: 1609.344, km: 1000, nm: 1852 };
 const AREA_KEY = 'airspace-3d-card.area';
+const NORM = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const entOpt = v => v === false ? false : (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const RING_STYLE = [{ c: '#ffb547', o: 0.55 }, { c: '#5fe3cf', o: 0.35 }, { c: '#5fe3cf', o: 0.28 }];
 
 class Airspace3DCard extends HTMLElement {
@@ -36,6 +38,9 @@ class Airspace3DCard extends HTMLElement {
       terrain_url: c.terrain_url || DEFAULT_TERRAIN_URL,
       terrain_zoom: +c.terrain_zoom || undefined,
       ticker: c.ticker === false ? 0 : Math.min(20, Math.max(0, c.ticker === undefined || c.ticker === true ? 5 : +c.ticker || 0)),
+      highlight: (Array.isArray(c.highlight) ? c.highlight : typeof c.highlight === 'string' || typeof c.highlight === 'number' ? String(c.highlight).split(',') : []).map(NORM).filter(Boolean).slice(0, 50),
+      highlight_color: typeof c.highlight_color === 'string' && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$/.test(c.highlight_color.trim()) ? c.highlight_color.trim() : '',
+      highlight_entity: entOpt(c.highlight_entity), track_entity: entOpt(c.track_entity), untrack_entity: entOpt(c.untrack_entity),
       demo: !!c.demo
     };
     const old = this._cfg; this._cfg = cfg;
@@ -84,6 +89,14 @@ class Airspace3DCard extends HTMLElement {
     this._kill = setTimeout(() => { if (!this._connected) this._teardown(); }, 3000);
   }
   _teardown() { this._failed = null; this._gen = (this._gen || 0) + 1; this._sc?.dispose(); this._sc = null; this._building = false; this._stamp = ''; }
+
+  /* Watch list entities. Defaults follow the Flightradar24 integration's names, taken from the main sensor. */
+  _ents() {
+    const c = this._cfg, S = this._hass?.states || {}, m = /^sensor\.(.+)_current_in_area$/.exec(c.entity), p = m ? m[1] : null;
+    const pick = (v, def) => v === false ? null : v ? v : (def && S[def] ? def : null);
+    return { hl: pick(c.highlight_entity, p && `sensor.${p}_additional_tracked`), add: pick(c.track_entity, p && `text.${p}_add_to_track`), del: pick(c.untrack_entity, p && `text.${p}_remove_from_track`) };
+  }
+  _setText(entity_id, value) { try { return this._hass.callService('text', 'set_value', { entity_id, value }); } catch (e) { console.warn('airspace-3d-card:', e); } }
 
   _hasArea() { const c = this._cfg; return !!c && c.radius_wide_km > c.radius_km; }
   _area() {
@@ -142,7 +155,9 @@ class Airspace3DCard extends HTMLElement {
         terrainStyle: keep.terrainStyle || c.terrain_style, view: keep.view || c.view, autoRotate: c.auto_rotate, rotate: keep.rotating, eyeHeightM: c.eye_height_ft * 0.3048,
         showTags: keep.showTags, selectId: keep.selectId, viewHalf: c.radius_km * 1000,
         area: this._hasArea() ? { small: c.radius_km * 1000, wide: c.radius_wide_km * 1000, current: area, onChange: v => this._setArea(v) } : null,
-        contourIntervalFt: c.contour_interval_ft, contourIndexEvery: c.contour_index_every, distUnit: c.ring_unit, ticker: c.ticker, preserve: !!window.__A3D_TEST
+        contourIntervalFt: c.contour_interval_ft, contourIndexEvery: c.contour_index_every, distUnit: c.ring_unit, ticker: c.ticker, highlightColor: c.highlight_color,
+        watch: { canAdd: !c.demo && !!this._ents().add, onAdd: v => { const E = this._ents(); if (E.add) this._setText(E.add, v); }, onRemove: v => { const E = this._ents(); if (E.del && v) this._setText(E.del, v); } },
+        preserve: !!window.__A3D_TEST
       });
     } catch (e) {
       this._status('error', 'WebGL failed: ' + (e.message || e)); this._failed = hk; this._building = false; return;
@@ -167,9 +182,31 @@ class Airspace3DCard extends HTMLElement {
       else sc.setStatus('stale', 'Sensor unavailable · showing last fix');
       return;
     }
-    if (st.last_updated === this._stamp) return;
-    this._stamp = st.last_updated;
-    sc.live(flights, Date.parse(st.last_updated) || Date.now(), 'Home Assistant');
+    const E = this._ents(), ts = E.hl ? this._hass.states[E.hl] : null;
+    const tracked = Array.isArray(ts?.attributes?.flights) ? ts.attributes.flights.filter(f => f && f.id != null) : [];
+    const stamp = st.last_updated + '|' + (ts?.last_updated || '');
+    if (stamp === this._stamp) return;
+    this._stamp = stamp;
+    const HL = new Set(c.highlight), tIds = new Set(tracked.map(f => f.id)), areaById = new Map(), hitBy = new Map();
+    const hit = f => { if (!HL.size) return null; for (const k of [f.flight_number, f.callsign, f.aircraft_registration]) { const n = NORM(k); if (n && HL.has(n)) return n; } return null; };
+    const out = [];
+    for (const f of flights) {
+      if (!f || f.id == null) continue;
+      const h = hit(f); if (h) hitBy.set(h, f);
+      areaById.set(f.id, f); out.push(h || tIds.has(f.id) ? { ...f, _hl: true } : f);
+    }
+    const tT = Date.parse(ts?.last_updated) || Date.now();
+    for (const f of tracked) if (!areaById.has(f.id)) out.push({ ...f, _hl: true, _t0: tT });
+    sc.live(out, Date.parse(st.last_updated) || Date.now(), 'Home Assistant');
+    /* Panel list: the integration's watch list first, then the fixed entries from the card config. */
+    const rec = Array.isArray(ts?.attributes?.flights_recorded) ? ts.attributes.flights_recorded : tracked, liveById = new Map(tracked.map(f => [f.id, f]));
+    const list = rec.filter(r => r).map(r => {
+      const f = liveById.get(r.id) || areaById.get(r.id), fn = r.flight_number || f?.flight_number, cs = r.callsign || f?.callsign, reg = r.aircraft_registration || f?.aircraft_registration;
+      const where = areaById.has(r.id) ? 'in area' : f ? (f.on_ground ? 'on ground' : 'outside area') : 'not flying now';
+      return { id: r.id ?? null, label: fn || cs || reg || r.tracked_query || '?', sub: [cs && cs !== fn ? cs : '', reg, where].filter(Boolean).join(' · '), query: r.tracked_query || fn || cs || reg, fixed: false };
+    });
+    for (const k of HL) { const f = hitBy.get(k); list.push({ id: f ? f.id : null, label: k, sub: f ? [f.callsign && NORM(f.callsign) !== k ? f.callsign : '', 'in area'].filter(Boolean).join(' · ') : 'not in area', query: k, fixed: true }); }
+    sc.setWatch(list);
     if (this._note) sc.setStatus('error', this._note + ' · traffic is live');
   }
 }

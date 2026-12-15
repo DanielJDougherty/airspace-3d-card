@@ -25,13 +25,20 @@ export const HTML = `
 <div class="labels"></div>
 <div class="hud tl"><h1></h1><div class="sub"></div><div class="status" data-state="wait"><span class="dot"></span><span class="status-text">Starting</span></div></div>
 <aside class="card" hidden aria-live="polite"></aside>
+<div class="pop" hidden role="dialog" aria-label="Tags and watched flights">
+  <div class="prow"><span class="cap">Tags</span><button data-b="tg-on" aria-pressed="true">On</button><button data-b="tg-off" aria-pressed="false">Off</button><span class="sp"></span><button data-b="pop-close">Close</button></div>
+  <div class="cap wcap">Watched flights</div>
+  <form class="add"><input type="text" maxlength="24" placeholder="Flight no, callsign or tail no" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Flight to watch"><button type="submit">Add</button></form>
+  <div class="note" aria-live="polite"></div>
+  <div class="wl"></div>
+</div>
 <div class="bot"><div class="ticker" aria-label="Nearest aircraft"></div>
 <nav class="bar" aria-label="View controls">
   <div class="grp" role="group" aria-label="View"><span class="cap">View</span><button data-b="v-orbit" aria-pressed="true">Orbit</button><button data-b="v-house" aria-pressed="false">From home</button><button data-b="v-top" aria-pressed="false">Top</button></div>
   <div class="grp" role="group" aria-label="Vertical scale"><span class="cap">Vert</span><button data-b="x1">×1</button><button data-b="x2">×2</button><button data-b="x3">×3</button></div>
   <div class="grp" role="group" aria-label="Terrain style"><span class="cap">Terrain</span><button data-b="s-contour">Contour</button><button data-b="s-grid">Grid</button></div>
   <div class="grp area" role="group" aria-label="Terrain area" hidden><span class="cap">Area</span><button data-b="a-small" aria-pressed="false"></button><button data-b="a-wide" aria-pressed="false"></button></div>
-  <div class="grp" role="group" aria-label="Overlays"><button data-b="t-labels" aria-pressed="true">Tags</button></div>
+  <div class="grp" role="group" aria-label="Overlays"><button data-b="t-labels" aria-pressed="true" aria-haspopup="dialog" aria-expanded="false">Tags</button></div>
   <a class="credit" href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain: Mapzen Terrain Tiles</a>
 </nav></div>`;
 
@@ -47,6 +54,8 @@ export const CSS = `
 .lbl{position:absolute;left:0;top:0;font-family:var(--a3d-font-data);font-size:11px;line-height:1.15;white-space:nowrap;color:var(--a3d-amber);text-shadow:0 0 4px rgba(0,0,0,.9);pointer-events:auto;cursor:pointer;padding:2px 4px}
 .lbl .alt{color:var(--a3d-text)}
 .lbl.sel{color:var(--a3d-white);outline:1px solid var(--a3d-white);background:rgba(7,16,18,.6)}
+.lbl.hl{color:var(--a3d-hl);font-weight:700}
+.lbl.hl.sel{color:var(--a3d-white);outline-color:var(--a3d-hl)}
 .lbl.masked{opacity:.38}.lbl.stale{opacity:.45}
 .place{position:absolute;left:0;top:0;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--a3d-muted);white-space:nowrap;text-shadow:0 0 3px #000}
 .place.home{color:var(--a3d-white);font-weight:700}
@@ -65,10 +74,34 @@ export const CSS = `
 .ticker::-webkit-scrollbar{display:none}
 .ticker:empty{display:none}
 .ticker button{flex:none;pointer-events:auto;font-family:var(--a3d-font-data);font-size:11px;letter-spacing:.03em;color:var(--a3d-text);background:rgba(7,16,18,.78);border:1px solid var(--a3d-line);border-left:3px solid var(--a3d-amber);padding:4px 9px;cursor:pointer;white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}
+.ticker button.hl{border-left-color:var(--a3d-hl)}
+.ticker button.hl .cs{color:var(--a3d-hl)}
 .ticker button.sel{border-color:var(--a3d-white);color:var(--a3d-white)}
 .ticker .cs{color:var(--a3d-amber);font-weight:700}
 .ticker button.sel .cs{color:var(--a3d-white)}
 .ticker .k{color:var(--a3d-muted)}
+.pop{position:absolute;left:16px;width:320px;max-width:calc(100% - 32px);max-height:60%;overflow:auto;box-sizing:border-box;background:var(--a3d-panel);border:1px solid var(--a3d-line);padding:10px 12px;font-size:11px;letter-spacing:.06em;z-index:3;display:grid;gap:8px}
+.pop[hidden]{display:none}
+.pop .cap{color:var(--a3d-muted);font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+.pop .prow{display:flex;gap:4px;align-items:center}
+.pop .prow .cap{margin-right:6px}
+.pop .sp{flex:1}
+.pop button{font-family:var(--a3d-font-ui);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--a3d-text);background:rgba(7,16,18,.72);border:1px solid var(--a3d-line);padding:5px 9px;cursor:pointer}
+.pop button[aria-pressed=true]{color:var(--a3d-bg);background:var(--a3d-grid);border-color:var(--a3d-grid)}
+.pop form.add{display:flex;gap:4px}
+.pop form.add[hidden]{display:none}
+.pop input{flex:1;min-width:0;font-family:var(--a3d-font-data);font-size:13px;color:var(--a3d-white);background:rgba(7,16,18,.9);border:1px solid var(--a3d-line);padding:5px 8px;text-transform:uppercase;outline:none}
+.pop input:focus{border-color:var(--a3d-hl)}
+.pop input::placeholder{color:var(--a3d-muted);text-transform:none;font-size:11px}
+.pop .note{color:var(--a3d-muted);font-size:10px;letter-spacing:.03em;text-transform:none}
+.pop .note:empty{display:none}
+.pop .wl{display:grid;gap:4px}
+.pop .w{display:flex;gap:4px;align-items:stretch}
+.pop .w .wsel{flex:1;min-width:0;text-align:left;text-transform:none;letter-spacing:.03em;font-family:var(--a3d-font-data);border-left:3px solid var(--a3d-hl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop .w .wsel b{color:var(--a3d-hl);font-weight:700}
+.pop .w .wsel .k,.pop .k{color:var(--a3d-muted)}
+.pop .w .fx{align-self:center;font-size:9px;letter-spacing:.1em;text-transform:uppercase;padding:0 4px}
+.pop .w .wx{padding:5px 10px}
 .bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;pointer-events:none}
 .bar .grp{display:flex;gap:4px;pointer-events:auto;align-items:center}
 .bar .grp[hidden]{display:none}
@@ -113,6 +146,16 @@ export function createScene(root, o) {
   }
   let EXAG = o.exaggeration || (MAX_E < 1000 ? 3 : 2);   // auto: low hills get more vertical scale
   const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const C_HL = new THREE.Color('#ff5fd2'); try { if (o.highlightColor) C_HL.set(o.highlightColor); } catch { }
+  const C_HL_DROP = C_HL.clone().multiplyScalar(0.42);
+  root.style.setProperty('--a3d-hl', '#' + C_HL.getHexString());
+  const R_E = 6371008.8, D2R = Math.PI / 180, FAR_M = 150000;
+  /* Great-circle distance and bearing from home, for aircraft far outside the local flat frame. */
+  function gc(x, z) {
+    const p1 = LAT0 * D2R, p2 = (LAT0 - z / M_LAT) * D2R, dl = (x / M_LON) * D2R;
+    const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+    return { d: 2 * R_E * Math.asin(Math.min(1, Math.sqrt(h))), brg: (Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) / D2R + 360) % 360 };
+  }
   const VH = o.viewHalf || HALF;   // camera and marker scale: stays the same when the terrain area changes
   q('h1').textContent = o.title;
 
@@ -250,6 +293,10 @@ export function createScene(root, o) {
   const lineMats = [];
   function boldLine(color, width, opacity) { const m = new LineMaterial({ color, linewidth: width, transparent: true, opacity, fog: false }); lineMats.push(m); const l = new Line2(new LineGeometry(), m); l.visible = false; l.frustumCulled = false; scene.add(l); return l; }
   const selTrack = boldLine(0xffb547, 1.5, 0.45), selAir = boldLine(0xffb547, 4, 0.95), selLead = boldLine(0xeafff9, 2.5, 0.95);
+  /* Watched aircraft: a thin trail at altitude, always on, in the highlight colour. */
+  const MAXHL = 12, HLN = 360;
+  const hlGeo = new THREE.BufferGeometry(), hlPos = new Float32Array(MAXHL * HLN * 2 * 3); hlGeo.setAttribute('position', new THREE.BufferAttribute(hlPos, 3));
+  const hlTrail = new THREE.LineSegments(hlGeo, new THREE.LineBasicMaterial({ color: C_HL, transparent: true, opacity: 0.8, fog: false })); hlTrail.frustumCulled = false; hlGeo.setDrawRange(0, 0); scene.add(hlTrail);
   const curtGeo = new THREE.BufferGeometry(); const curtPos = new Float32Array(361 * 2 * 3); curtGeo.setAttribute('position', new THREE.BufferAttribute(curtPos, 3));
   const curtain = new THREE.LineSegments(curtGeo, new THREE.LineBasicMaterial({ color: '#ffb547', transparent: true, opacity: 0.28, fog: false })); curtain.frustumCulled = false; curtain.visible = false; scene.add(curtain);
   function setLine(l, arr) { if (arr.length < 6) { l.visible = false; return; } l.geometry.dispose(); l.geometry = new LineGeometry(); l.geometry.setPositions(arr); l.visible = true; }
@@ -279,7 +326,7 @@ export function createScene(root, o) {
     } else if (a.vis) { a.blendFrom = a.vis.clone(); a.blendStart = performance.now(); }
     if (!demo) { const last = a.hist[a.hist.length - 1], alt = +f.altitude || 0;
       if (!last || last.x !== x || last.z !== z || last.altFt !== alt) { a.hist.push({ x, z, altFt: alt, g: !!f.on_ground || !(alt > 0) }); if (a.hist.length > 360) a.hist.shift(); } }
-    Object.assign(a, { raw: f, demo, t0, x0: x, z0: z, altFt: +f.altitude || 0, gs: +f.ground_speed || 0, trk: +f.heading || 0, vs: +f.vertical_speed || 0, onGround: !!f.on_ground || !(+f.altitude > 0), seen: true });
+    Object.assign(a, { raw: f, demo, t0: f._t0 || t0, hl: !!f._hl, x0: x, z0: z, altFt: +f.altitude || 0, gs: +f.ground_speed || 0, trk: +f.heading || 0, vs: +f.vertical_speed || 0, onGround: !!f.on_ground || !(+f.altitude > 0), seen: true });
     a.cs = (f.callsign || f.aircraft_registration || f.flight_number || 'UNKNOWN').toString().trim();
     a.trail = Array.isArray(f.coordinates) ? f.coordinates.filter(p => Array.isArray(p) && p.length >= 2).map(([la, lo]) => toXZ(+la, +lo)) : [];
     return a;
@@ -337,12 +384,15 @@ export function createScene(root, o) {
   tickerEl.addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (!b) return; for (const a of traffic.values()) if (String(a.id) === b.dataset.id) { select(a.id === selectedId ? null : a.id); break; } });
   const C8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   function renderTicker(near) {
-    near.sort((p, r) => p[0] - r[0]);
-    const U = o.distUnit, UM = UNIT[U];
-    const h = near.slice(0, TICK).map(([d, a, s]) => {
-      const az = (Math.atan2(s.x, -s.z) * 180 / Math.PI + 360) % 360, el = Math.atan2(s.altFt * FT - HOME_ELEV, Math.max(d, 1)) * 180 / Math.PI;
+    near.sort((p, r) => (r[1].hl - p[1].hl) || (p[0] - r[0]));   // watched first, then nearest
+    const U = o.distUnit, UM = UNIT[U], nHl = near.filter(n => n[1].hl).length;
+    const h = near.slice(0, Math.max(TICK, Math.min(nHl, TICK + 3))).map(([d, a, s]) => {
+      const far = d > FAR_M, g = far ? gc(s.x, s.z) : null;
+      const az = far ? g.brg : (Math.atan2(s.x, -s.z) * 180 / Math.PI + 360) % 360, el = Math.atan2(s.altFt * FT - HOME_ELEV, Math.max(d, 1)) * 180 / Math.PI;
       const arrow = a.vs > 300 ? ' ↑' : a.vs < -300 ? ' ↓' : '';
-      return `<button data-id="${esc(a.id)}"${a.id === selectedId ? ' class="sel"' : ''}><span class="cs">${esc(a.cs)}</span> <span class="k">${esc(a.raw.aircraft_code || '')}</span> ${fmt(d / UM, 1)} ${U} ${C8[Math.round(az / 45) % 8]} · ${fmt(Math.round(s.altFt / 100) * 100)} ft${arrow} <span class="k">el ${fmt(el)}°</span></button>`;
+      const name = a.hl && a.raw.flight_number && a.raw.flight_number !== a.cs ? `${a.raw.flight_number} ${a.cs}` : a.cs;
+      const cls = [a.id === selectedId ? 'sel' : '', a.hl ? 'hl' : ''].filter(Boolean).join(' ');
+      return `<button data-id="${esc(a.id)}"${cls ? ` class="${cls}"` : ''}><span class="cs">${esc(name)}</span> <span class="k">${esc(a.raw.aircraft_code || '')}</span> ${far ? fmt(g.d / UM) : fmt(d / UM, 1)} ${U} ${C8[Math.round(az / 45) % 8]} · ${a.onGround ? 'on ground' : fmt(Math.round(s.altFt / 100) * 100) + ' ft' + arrow}${far || a.onGround ? '' : ` <span class="k">el ${fmt(el)}°</span>`}</button>`;
     }).join('');
     if (h !== tickKey) { tickKey = h; tickerEl.innerHTML = h; }
   }
@@ -353,20 +403,23 @@ export function createScene(root, o) {
     const now = Date.now(), s = stateNow(a, now), f = a.raw;
     const hz = Math.hypot(s.x, s.z), altM = s.altFt * FT, above = altM - HOME_ELEV;
     const az = (Math.atan2(s.x, -s.z) * 180 / Math.PI + 360) % 360, el = Math.atan2(above, Math.max(hz, 1)) * 180 / Math.PI;
-    const c8 = C8[Math.round(az / 45) % 8], U = o.distUnit, UM = UNIT[U];
+    const far = hz > FAR_M, g = far ? gc(s.x, s.z) : null, outside = Math.abs(s.x) > HALF || Math.abs(s.z) > HALF;
+    const c8 = C8[Math.round((far ? g.brg : az) / 45) % 8], U = o.distUnit, UM = UNIT[U];
+    const eta = +f.time_estimated_arrival > 0 ? new Date(+f.time_estimated_arrival * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
     const rows = [
-      ['Look', `<span class="look">AZ ${fmt(az)}° ${c8} · EL ${fmt(el, 1)}°</span>`],
-      ['Range', `${fmt(hz / UM, 1)} ${U} · slant ${fmt(Math.hypot(hz, Math.max(above, 0)) / UM, 1)} ${U}`],
+      ['Look', far ? `<span class="look">Bearing ${fmt(g.brg)}° ${c8} · below horizon</span>` : `<span class="look">AZ ${fmt(az)}° ${c8} · EL ${fmt(el, 1)}°</span>`],
+      ['Range', far ? `${fmt(g.d / UM)} ${U}` : `${fmt(hz / UM, 1)} ${U} · slant ${fmt(Math.hypot(hz, Math.max(above, 0)) / UM, 1)} ${U}`],
       ['Above home', a.onGround ? 'On ground' : `${fmt(above / FT)} ft`],
       ['Altitude', a.onGround ? '—' : `${fmt(s.altFt)} ft baro`],
       ['Speed', `${fmt(a.gs)} kt · ${fmt(a.gs * 1.15078)} mph`],
       ['Vertical', `${a.vs > 0 ? '+' : ''}${fmt(a.vs)} fpm`],
       ['Track', `${fmt(a.trk)}°`],
-      ['Ground', `${fmt(groundM(s.x, s.z) / FT)} ft terrain below`],
+      ['Ground', outside ? 'outside the terrain area' : `${fmt(groundM(s.x, s.z) / FT)} ft terrain below`],
       ['Reg / hex', [f.aircraft_registration, f.aircraft_icao_24bit].filter(Boolean).map(esc).join(' / ') || '—'],
       ['Operator', esc(f.airline || f.airline_short || '—')],
       ['From', esc([f.airport_origin_code_iata, f.airport_origin_city].filter(Boolean).join(' · ') || '—')],
       ['To', esc([f.airport_destination_code_iata, f.airport_destination_city].filter(Boolean).join(' · ') || '—')],
+      ...(eta ? [['ETA', esc(eta)]] : []),
       ['Fix age', a.demo ? 'demo' : `${fmt(s.dt)} s${s.dt >= 90 ? ' (stale)' : ''}`]
     ];
     const key = a.id + '|' + (f.aircraft_photo_medium || '');
@@ -413,8 +466,32 @@ export function createScene(root, o) {
   B('v-orbit').onclick = () => setMode('orbit'); B('v-house').onclick = () => setMode('house'); B('v-top').onclick = () => setMode('top');
   B('x1').onclick = () => setExag(1); B('x2').onclick = () => setExag(2); B('x3').onclick = () => setExag(3);
   B('s-contour').onclick = () => setTerrainStyle('contour'); B('s-grid').onclick = () => setTerrainStyle('grid');
-  B('t-labels').onclick = () => { showTags = !showTags; B('t-labels').setAttribute('aria-pressed', String(showTags)); };
-  B('t-labels').setAttribute('aria-pressed', String(showTags));
+  /* The Tags button opens a panel: tags on or off, and the watched flights. */
+  const pop = q('.pop'), wl = q('.wl'), noteEl = q('.note'), addForm = q('form.add'), addInput = addForm.querySelector('input');
+  let watch = [], watchKey = null;
+  function setTags(v) { showTags = v; B('t-labels').setAttribute('aria-pressed', String(v)); press(['tg-on', 'tg-off'], v ? 'tg-on' : 'tg-off'); }
+  function renderWatch() {
+    const key = JSON.stringify(watch); if (key === watchKey) return; watchKey = key;
+    wl.innerHTML = watch.length ? watch.map((w, i) => `<div class="w"><button class="wsel" data-i="${i}" title="${esc(w.title || '')}"><b>${esc(w.label)}</b> <span class="k">${esc(w.sub || '')}</span></button>${w.fixed ? '<span class="k fx">config</span>' : `<button class="wx" data-i="${i}" aria-label="Stop watching ${esc(w.label)}">×</button>`}</div>`).join('') : '<div class="k">None.</div>';
+  }
+  function openPop(v) {
+    pop.hidden = !v; B('t-labels').setAttribute('aria-expanded', String(v));
+    if (v) { pop.style.bottom = (root.clientHeight - q('.bot').offsetTop + 8) + 'px'; noteEl.textContent = ''; renderWatch(); }
+  }
+  addForm.hidden = !o.watch?.canAdd;
+  B('t-labels').onclick = () => openPop(pop.hidden);
+  B('tg-on').onclick = () => setTags(true); B('tg-off').onclick = () => setTags(false); B('pop-close').onclick = () => openPop(false);
+  for (const ev of ['keydown', 'keyup', 'keypress']) addInput.addEventListener(ev, e => e.stopPropagation());
+  addForm.addEventListener('submit', e => {
+    e.preventDefault(); const v = addInput.value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, ''); if (!v || !o.watch?.canAdd) return;
+    o.watch.onAdd(v); addInput.value = ''; noteEl.textContent = `Sent ${v}. It shows in this list when Flightradar24 finds the flight. Nothing happens if it is not found.`;
+  });
+  wl.addEventListener('click', e => {
+    const x = e.target.closest('button.wx'), b = e.target.closest('button.wsel');
+    if (x) { const w = watch[+x.dataset.i]; if (w && o.watch?.onRemove) { o.watch.onRemove(w.query); noteEl.textContent = `Removing ${w.label}.`; } return; }
+    if (b) { const w = watch[+b.dataset.i]; if (w && w.id != null && traffic.has(w.id)) select(w.id); }
+  });
+  setTags(showTags);
   if (o.area) {
     q('.grp.area').hidden = false;
     for (const key of ['small', 'wide']) { const b = B('a-' + key); b.textContent = `${fmt(o.area[key] / UNIT[o.distUnit])} ${o.distUnit}`; b.setAttribute('aria-pressed', String(o.area.current === key)); b.title = `Terrain radius ${fmt(o.area[key] / 1000)} km`; b.onclick = () => { if (o.area.current !== key) o.area.onChange(key); }; }
@@ -423,7 +500,7 @@ export function createScene(root, o) {
   canvas.addEventListener('wheel', e => { if (mode !== 'house') return; e.preventDefault(); camera.fov = Math.min(75, Math.max(6, camera.fov * (e.deltaY > 0 ? 1.1 : 0.9))); camera.updateProjectionMatrix(); }, { passive: false });
 
   let downAt = null;
-  canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; if (!pop.hidden) openPop(false); });
   canvas.addEventListener('pointerup', e => {
     if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
     const rc = canvas.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top;
@@ -450,15 +527,15 @@ export function createScene(root, o) {
   }
   const sub = q('.sub');
   const R0 = RINGS[0];
-  let lastSub = 0, lastMask = 0, lastHist = 0, lastCard = 0, raf = 0;
+  let lastSub = 0, lastMask = 0, lastHist = 0, lastCard = 0, raf = 0, lastHl = 0;
 
   function frame() {
     const now = Date.now(), tnow = performance.now();
     if (source === 'demo') recycleDemo(now);
-    let i = 0, vi = 0, inner = 0, selA = null;
+    let i = 0, vi = 0, inner = 0, selA = null, nHl = 0, hlN = 0, hlVi = 0;
     const doMask = tnow - lastMask > 250; if (doMask) lastMask = tnow;
     const doHist = tnow - lastHist > 5000; if (doHist) lastHist = tnow;
-    const doTick = TICK > 0 && tnow - lastTick > 1000, near = []; if (doTick) lastTick = tnow;
+    const doTick = tnow - lastTick > 1000, near = []; if (doTick) lastTick = tnow;
     for (const a of traffic.values()) {
       if (i >= MAXA) break;
       const s = stateNow(a, now);
@@ -469,26 +546,33 @@ export function createScene(root, o) {
       const sel = a.id === selectedId, stale = !a.demo && s.dt >= 90;
       const hd = Math.hypot(s.x, s.z);
       if (R0 && hd <= R0.r) inner++;
-      if (doTick && !a.onGround) near.push([hd, a, s]);
+      if (doTick && (!a.onGround || a.hl)) near.push([hd, a, s]);
+      if (a.hl) nHl++;
       ptsPos.set([p.x, p.y, p.z], i * 3);
-      const c = sel ? C_WHITE : stale ? C_DIM : C_AMBER; ptsCol.set([c.r, c.g, c.b], i * 3);
+      const c = sel ? C_WHITE : a.hl ? C_HL : stale ? C_DIM : C_AMBER; ptsCol.set([c.r, c.g, c.b], i * 3);
       const r = a.trk * Math.PI / 180, lead = a.gs * KT * 60;
-      const segs = [[p.x, p.y, p.z, p.x, gy, p.z, C_DROP], [p.x, p.y, p.z, p.x + Math.sin(r) * lead, p.y + (a.onGround ? 0 : a.vs * FT * EXAG), p.z - Math.cos(r) * lead, sel ? C_WHITE : C_AMBER]];
+      const segs = [[p.x, p.y, p.z, p.x, gy, p.z, a.hl ? C_HL_DROP : C_DROP], [p.x, p.y, p.z, p.x + Math.sin(r) * lead, p.y + (a.onGround ? 0 : a.vs * FT * EXAG), p.z - Math.cos(r) * lead, sel ? C_WHITE : a.hl ? C_HL : C_AMBER]];
       for (const [x1, y1, z1, x2, y2, z2, cc] of segs) { vecPos.set([x1, y1, z1, x2, y2, z2], vi * 3); vecCol.set([cc.r, cc.g, cc.b, cc.r, cc.g, cc.b], vi * 3); vi += 2; }
       if (doHist && a.demo) { a.hist.push({ x: s.x, z: s.z, altFt: s.altFt, g: a.onGround }); if (a.hist.length > 360) a.hist.shift(); }
       if (sel) selA = { a, s, p, r, lead };
-      if ((showTags && !a.onGround) || sel) {
+      if (a.hl && doTick && hlN < MAXHL) {
+        let px = null;
+        const pts3 = a.hist.slice(-(HLN - 1)).map(t => { const gq = groundM(t.x, t.z) * EXAG; return [t.x, t.g ? gq + 20 : Math.max(gq + 20, t.altFt * FT * EXAG), t.z]; }); pts3.push([p.x, p.y, p.z]);
+        for (const q3 of pts3) { if (px) { hlPos.set([px[0], px[1], px[2], q3[0], q3[1], q3[2]], hlVi * 3); hlVi += 2; } px = q3; }
+        hlN++;
+      }
+      if ((showTags && !a.onGround) || sel || a.hl) {
         const alt = a.onGround ? 'GND' : String(Math.round(s.altFt / 100)).padStart(3, '0');
         const arrow = a.vs > 300 ? '↑' : a.vs < -300 ? '↓' : ' ';
         const txt = `${a.cs}|${alt}${arrow} ${Math.round(a.gs)}`;
         if (a.el.dataset.t !== txt) { a.el.dataset.t = txt; a.el.innerHTML = `${esc(a.cs)}<br><span class="alt">${alt}${arrow} ${Math.round(a.gs)}</span>`; a.el.setAttribute('aria-label', `${a.cs}, ${Math.round(s.altFt)} feet, ${Math.round(a.gs)} knots`); }
-        a.el.classList.toggle('sel', sel); a.el.classList.toggle('stale', stale);
+        a.el.classList.toggle('sel', sel); a.el.classList.toggle('stale', stale); a.el.classList.toggle('hl', a.hl);
         if (doMask) a.el.classList.toggle('masked', maskedByTerrain(p.x, p.y, p.z));
         place(a.el, p.x, p.y, p.z);
       } else a.el.style.display = 'none';
       i++;
     }
-    if (doTick) renderTicker(near);
+    if (doTick) { if (TICK > 0) renderTicker(near); hlGeo.setDrawRange(0, hlVi); hlGeo.attributes.position.needsUpdate = true; lastHl = nHl; }
     ptsGeo.setDrawRange(0, i); ptsGeo.attributes.position.needsUpdate = true; ptsGeo.attributes.color.needsUpdate = true;
     vecGeo.setDrawRange(0, vi); vecGeo.attributes.position.needsUpdate = true; vecGeo.attributes.color.needsUpdate = true;
     if (selA) {
@@ -516,7 +600,7 @@ export function createScene(root, o) {
     const dist = camera.position.distanceTo(controls.target);
     if (mode === 'house') { scene.fog.near = HALF * 0.5; scene.fog.far = HALF * 3; }
     else { scene.fog.near = dist * 0.7; scene.fog.far = dist * 2.6 + HALF; }
-    if (tnow - lastSub > 1000) { lastSub = tnow; sub.textContent = `${traffic.size} aircraft${R0 ? ` · ${inner} within ${R0.t.toLowerCase()}` : ''} · home ${fmt(HOME_ELEV / FT)} ft · ${mode === 'house' ? `eye +${fmt(EYE_M / FT)} ft · scroll to zoom` : 'vert ×' + EXAG}`; }
+    if (tnow - lastSub > 1000) { lastSub = tnow; sub.textContent = `${traffic.size} aircraft${lastHl ? ` · ${lastHl} watched` : ''}${R0 ? ` · ${inner} within ${R0.t.toLowerCase()}` : ''} · home ${fmt(HOME_ELEV / FT)} ft · ${mode === 'house' ? `eye +${fmt(EYE_M / FT)} ft · scroll to zoom` : 'vert ×' + EXAG}`; }
     if (tnow - lastCard > 1000) { lastCard = tnow; renderCard(false); }
     controls.update();
     renderer.render(scene, camera);
@@ -528,6 +612,7 @@ export function createScene(root, o) {
   return {
     live, startDemo, setStatus, resize, frame,
     get source() { return source; },
+    setWatch(list) { watch = Array.isArray(list) ? list : []; if (!pop.hidden) renderWatch(); else watchKey = null; },
     getState() { return { view: mode, exaggeration: EXAG, terrainStyle: tStyle, showTags, selectId: selectedId, rotating: controls.autoRotate }; },
     start() { if (!raf) { resize(); raf = requestAnimationFrame(loop); } },
     stop() { if (raf) cancelAnimationFrame(raf); raf = 0; },
