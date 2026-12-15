@@ -23,7 +23,7 @@ The card reads your home location from Home Assistant, downloads open elevation 
 - Ticker with the nearest aircraft: distance, direction, altitude and elevation angle from home. Tap one to select it.
 - Selected aircraft: azimuth and elevation from home, slant range, height above home, terrain height below, track at altitude.
 - Three views: Orbit, From home (look around from above your house), Top.
-- ATC view (in Top): a flat radar-style plan view with track symbols, trail dots, one-minute leader lines and three-line data blocks (callsign, altitude and speed, route), range rings, compass ticks and the coastline.
+- ATC view (in Top): a flat radar-style plan view with track symbols, trail dots, one-minute leader lines and three-line data blocks (callsign, altitude and speed, route), range rings, compass ticks and the coastline. Airports in sectional-chart style (blue with a tower, magenta without, runways to scale, ident and tower or CTAF frequency) and VOR/NDB navaids. Airport data: [OurAirports](https://ourairports.com/data/), public domain. Not for navigation.
 - Automatic vertical scale. Low hills and high mountains look equally steep, so a site with 300 m of relief shows as much shape as the Alps.
 - A **?** button opens a key that points at every control and explains it. Numbers follow the number format in your Home Assistant profile.
 - Range rings in miles, kilometres or nautical miles.
@@ -108,6 +108,8 @@ The card works best as the only card in a **Panel** view.
 | `highlight_color` | `#ff5fd2` | Colour for watched aircraft. A hex colour or a colour name. |
 | `highlight_entity` | auto | Sensor with a `flights` attribute that lists watched flights. Auto uses the Flightradar24 integration's "Additional tracked" sensor when it exists. Set `false` to turn it off. |
 | `track_entity`, `untrack_entity` | auto | Text entities that add a flight to, and remove a flight from, the integration's watch list. Auto uses the Flightradar24 integration's "Add to track" and "Remove from track". Set `false` to hide the entry box. |
+| `airports` | `true` | Airports and navaids in the ATC view. `false` turns them off and stops the data request. |
+| `airports_url` | jsDelivr, `data` branch | URL template with `{tile}` (for example `37_-122`) for your own copy of the airport tiles. |
 | `demo` | `false` | Show demo traffic and ignore the sensor. Demo aircraft use drawn placeholder pictures. |
 
 Example with labels:
@@ -166,7 +168,7 @@ The Area buttons in the bottom bar switch between `radius_km` and `radius_wide_k
 
 ### Privacy
 
-The tile request tells the tile server which map tiles your browser needs. One tile is about 30 to 40 km wide at the default settings, so the server sees your region, not your address. Your coordinates are not sent anywhere else. To avoid the request, set `terrain_url` to your own tile server.
+The tile request tells the tile server which map tiles your browser needs. One tile is about 30 to 40 km wide at the default settings, so the server sees your region, not your address. Your coordinates are not sent anywhere else. To avoid the request, set `terrain_url` to your own tile server. The ATC view also fetches airport tiles from jsDelivr (cdn.jsdelivr.net). One airport tile is 1° wide (about 110 km), so it shows your region in the same way. Set `airports: false` to stop it.
 
 ### Attribution
 

@@ -1,4 +1,5 @@
 import { createScene, setNumberFormat, HTML, CSS } from './scene.js';
+const DEFAULT_AIRPORTS_URL = 'https://cdn.jsdelivr.net/gh/Eastyuk/airspace-3d-card@data/airports/{tile}.json';
 import { loadDEM, flatDEM, DEFAULT_TERRAIN_URL } from './terrain.js';
 
 const VERSION = '0.3.0';
@@ -41,6 +42,8 @@ class Airspace3DCard extends HTMLElement {
       highlight: (Array.isArray(c.highlight) ? c.highlight : typeof c.highlight === 'string' || typeof c.highlight === 'number' ? String(c.highlight).split(',') : []).map(NORM).filter(Boolean).slice(0, 50),
       highlight_color: typeof c.highlight_color === 'string' && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$/.test(c.highlight_color.trim()) ? c.highlight_color.trim() : '',
       highlight_entity: entOpt(c.highlight_entity), track_entity: entOpt(c.track_entity), untrack_entity: entOpt(c.untrack_entity),
+      airports: c.airports !== false,
+      airports_url: typeof c.airports_url === 'string' && c.airports_url.includes('{tile}') ? c.airports_url : DEFAULT_AIRPORTS_URL,
       demo: !!c.demo
     };
     const old = this._cfg; this._cfg = cfg;
@@ -154,7 +157,7 @@ class Airspace3DCard extends HTMLElement {
       this._sc = createScene(this._wrap, {
         ...t, lat0, lon0, title: c.title, rings, places: c.places, homeLabel: c.home_label, exaggeration: c.exaggeration, vmode: keep.vmode,
         terrainStyle: keep.terrainStyle || c.terrain_style, view: keep.view || c.view, autoRotate: c.auto_rotate, rotate: keep.rotating, eyeHeightM: c.eye_height_ft * 0.3048,
-        showTags: keep.showTags, focus: keep.focus, atc: keep.atc, selectId: keep.selectId, viewHalf: c.radius_km * 1000,
+        showTags: keep.showTags, focus: keep.focus, atc: keep.atc, airportsUrl: c.airports ? c.airports_url : null, selectId: keep.selectId, viewHalf: c.radius_km * 1000,
         area: this._hasArea() ? { small: c.radius_km * 1000, wide: c.radius_wide_km * 1000, current: area, onChange: v => this._setArea(v) } : null,
         contourIntervalFt: c.contour_interval_ft, contourIndexEvery: c.contour_index_every, distUnit: c.ring_unit, ticker: c.ticker, highlightColor: c.highlight_color,
         watch: { canAdd: !c.demo && !!this._ents().add, onAdd: v => { const E = this._ents(); if (E.add) this._setText(E.add, v); }, onRemove: v => { const E = this._ents(); if (E.del && v) this._setText(E.del, v); } },
@@ -165,7 +168,7 @@ class Airspace3DCard extends HTMLElement {
     }
     this._building = false; this._stamp = '';
     this._note = note;
-    const cr = this.shadowRoot.querySelector('.credit'); if (cr) cr.hidden = !!t.flat || c.terrain_url !== DEFAULT_TERRAIN_URL;
+    const cr = this.shadowRoot.querySelector('.credit:not(.ap)'); if (cr) cr.hidden = !!t.flat || c.terrain_url !== DEFAULT_TERRAIN_URL;
     this._feed();
     this._run();
   }

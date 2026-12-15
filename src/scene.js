@@ -50,6 +50,7 @@ export const HTML = `
   <div class="grp area" role="group" aria-label="Terrain area" hidden><button data-b="a-small" aria-pressed="false"></button><button data-b="a-wide" aria-pressed="false"></button></div>
   <div class="grp" role="group" aria-label="Traffic"><button data-b="t-labels" aria-pressed="false" aria-haspopup="dialog" aria-expanded="false">Traffic</button><button data-b="help" class="qm" aria-pressed="false" aria-haspopup="dialog" aria-expanded="false" aria-label="Help: what the controls do" title="Help">?</button></div>
   <a class="credit" href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain: Mapzen Terrain Tiles</a>
+  <a class="credit ap" hidden href="https://ourairports.com/data/" target="_blank" rel="noopener">Airports: OurAirports · not for navigation</a>
 </nav></div>`;
 
 export const CSS = `
@@ -125,6 +126,7 @@ export const CSS = `
 .bar .cap{color:var(--a3d-muted);font-size:10px;letter-spacing:.14em;margin-right:2px}
 .bar .credit{margin-left:auto;pointer-events:auto;font-size:9px;letter-spacing:.06em;color:var(--a3d-muted);opacity:.7;text-decoration:none;text-shadow:0 0 3px #000}
 .bar .credit[hidden]{display:none}
+.bar .credit.ap{margin-left:10px}
 .bar button{font-family:var(--a3d-font-ui);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--a3d-text);background:rgba(7,16,18,.72);border:1px solid var(--a3d-line);padding:6px 10px;cursor:pointer}
 .bar button[aria-pressed=true]{color:var(--a3d-bg);background:var(--a3d-grid);border-color:var(--a3d-grid)}
 button:focus-visible,.lbl:focus-visible{outline:2px solid var(--a3d-white);outline-offset:2px}
@@ -516,8 +518,28 @@ export function createScene(root, o) {
   }
   /* ATC view: flat plan view drawn in 2D, Top mode only. Heights go flat; the 3D canvas stays for touch input. */
   let atc = false, atcPrev = null, atcKey = '';
+  /* Airports and navaids for the ATC view: 1° tiles from the data branch, fetched the first time ATC opens. */
+  let APTS = [], NAVS = [], aptState = '';
+  async function loadAirports() {
+    if (aptState || !o.airportsUrl) return; aptState = 'loading';
+    const la = HALF / M_LAT, lo = HALF / M_LON, keys = [];
+    for (let a = Math.floor(LAT0 - la); a <= Math.floor(LAT0 + la); a++) for (let b = Math.floor(LON0 - lo); b <= Math.floor(LON0 + lo); b++) keys.push(a + '_' + (((b + 180) % 360 + 360) % 360 - 180));
+    const res = await Promise.all(keys.map(k => fetch(o.airportsUrl.replace('{tile}', k)).then(r => r.ok ? r.json() : null).catch(() => null)));
+    const xz = (la2, lo2) => toXZ(la2, lo2), lim = HALF * 1.5;
+    for (const d of res) {
+      if (!d) continue;
+      for (const [id, name, lat, lon, elev, type, twr, fq, rws] of d.a || []) {
+        const p = xz(lat, lon); if (Math.abs(p.x) > lim || Math.abs(p.z) > lim) continue;
+        APTS.push({ id, name, ...p, type, twr, fq: fq ? (+fq).toFixed(3).replace(/0{1,2}$/, '') : '', rws: (rws || []).map(([a1, b1, a2, b2, len, hard]) => ({ p1: xz(a1, b1), p2: xz(a2, b2), len, hard })), max: Math.max(0, ...(rws || []).map(r => r[4])) });
+      }
+      for (const [id, type, lat, lon, fq] of d.n || []) { const p = xz(lat, lon); if (Math.abs(p.x) <= lim && Math.abs(p.z) <= lim) NAVS.push({ id, type, fq, ...p }); }
+    }
+    APTS.sort((a, b) => 'SWML'.indexOf(a.type) - 'SWML'.indexOf(b.type));
+    aptState = 'done'; atcKey = '';
+  }
   function setAtc(v) {
     if ((v && mode !== 'top') || v === atc) return;
+    if (v) loadAirports(); const apc = q('.credit.ap'); if (apc) apc.hidden = !v || !o.airportsUrl;
     atc = v; B('v-atc').setAttribute('aria-pressed', String(v)); root.classList.toggle('atcon', v); atcCv.hidden = !v;
     if (v) { atcPrev = vmode; setExag('flat', true); } else { setExag(atcPrev || 'xa', true); atcPrev = null; }
     q('[aria-label="Vertical scale"]').hidden = v; atcKey = ''; lastSub = 0;
@@ -755,10 +777,41 @@ export function createScene(root, o) {
     g.stroke();
     g.fillStyle = 'rgba(191,238,230,.85)'; g.font = '600 12px ' + getComputedStyle(root).getPropertyValue('--a3d-font-data'); g.textAlign = 'center'; g.textBaseline = 'middle';
     [['N', 0], ['E', 90], ['S', 180], ['W', 270]].forEach(([t, d]) => { const r = RO + (d ? 22 : 38); g.fillText(t, T.cx + Math.sin(d * D2R) * r, T.cy - Math.cos(d * D2R) * r); });
-    g.strokeStyle = 'rgba(191,238,230,.7)'; g.beginPath();
+    drawAirports(g, f);
+    g.strokeStyle = 'rgba(191,238,230,.7)'; g.lineWidth = 1; g.beginPath();
     PLACES.forEach(p => { const [x, y] = f(p.x, p.z); g.moveTo(x - 4, y); g.lineTo(x + 4, y); g.moveTo(x, y - 4); g.lineTo(x, y + 4); });
     g.stroke();
     g.strokeStyle = '#eafff9'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(T.cx, T.cy - 7); g.lineTo(T.cx + 7, T.cy); g.lineTo(T.cx, T.cy + 7); g.lineTo(T.cx - 7, T.cy); g.closePath(); g.stroke();
+  }
+  /* Sectional style: blue with a tower, magenta without. Runways to scale; a circle round airports with runways up to 8,069 ft. */
+  function drawAirports(g, f) {
+    const k = T.k, km = k * 1000, font = getComputedStyle(root).getPropertyValue('--a3d-font-data');
+    g.textAlign = 'left'; g.textBaseline = 'top';
+    for (const n of NAVS) {
+      const [x, y] = f(n.x, n.z); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      g.strokeStyle = 'rgba(90,169,255,.9)'; g.lineWidth = 1.2; g.beginPath();
+      if (n.type.startsWith('NDB')) { g.setLineDash([1.5, 2]); g.arc(x, y, 6, 0, Math.PI * 2); g.stroke(); g.setLineDash([]); }
+      else { for (let i = 0; i <= 6; i++) { const t = i * Math.PI / 3; i ? g.lineTo(x + 6 * Math.cos(t), y + 6 * Math.sin(t)) : g.moveTo(x + 6, y); } g.stroke(); g.beginPath(); g.arc(x, y, 1.2, 0, Math.PI * 2); g.stroke(); }
+      if (km > 6) { g.fillStyle = 'rgba(90,169,255,.9)'; g.font = '10px ' + font; g.fillText(n.id + (km > 14 && n.fq ? ' ' + n.fq : ''), x + 8, y - 4); }
+    }
+    for (const a of APTS) {
+      const major = a.type === 'L' || a.type === 'M';
+      if (!major && km < 3) continue;
+      const [x, y] = f(a.x, a.z); if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue;
+      const col = a.twr ? '#5aa9ff' : '#d86fd6'; g.strokeStyle = col; g.fillStyle = col;
+      const rpx = a.max * FT * k / 2; let r = 4.5;
+      if (a.rws.length && rpx > 5) {
+        g.lineWidth = Math.max(2, Math.min(5, 45 * k)); g.lineCap = 'butt'; g.beginPath();
+        for (const w of a.rws) { const [x1, y1] = f(w.p1.x, w.p1.z), [x2, y2] = f(w.p2.x, w.p2.z); g.moveTo(x1, y1); g.lineTo(x2, y2); }
+        g.stroke();
+        if (a.max <= 8069) { r = rpx + 4; g.lineWidth = 1.4; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); } else r = rpx;
+      } else { g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); a.rws.some(w => w.hard) ? g.fill() : g.stroke(); }
+      if (major || km > 8) {
+        g.font = (major ? '600 11px ' : '10px ') + font;
+        g.fillText(a.id, x + r * 0.75 + 3, y + r * 0.75);
+        if (a.fq && (major ? km > 5 : km > 14)) { g.font = '10px ' + font; g.fillText((a.twr ? 'CT ' : '') + a.fq, x + r * 0.75 + 3, y + r * 0.75 + 12); }
+      }
+    }
   }
   function drawAtc(list, tnow) {
     const dpr = Math.min(devicePixelRatio, 2), cw = Math.round(W * dpr), ch = Math.round(H * dpr);
