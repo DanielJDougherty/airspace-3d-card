@@ -1,6 +1,6 @@
 {
   "name": "airspace-3d-card",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Home Assistant Lovelace card: live aircraft over 3D vector terrain around your home",
   "license": "MIT",
   "private": true,

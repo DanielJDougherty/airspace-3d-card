@@ -23,6 +23,7 @@ The card reads your home location from Home Assistant, downloads open elevation 
 - Ticker with the nearest aircraft: distance, direction, altitude and elevation angle from home. Tap one to select it.
 - Selected aircraft: azimuth and elevation from home, slant range, height above home, terrain height below, track at altitude.
 - Three views: Orbit, From home (look around from above your house), Top.
+- ATC view (in Top): a flat radar-style plan view with track symbols, trail dots, one-minute leader lines and three-line data blocks (callsign, altitude and speed, route), range rings, compass ticks and the coastline.
 - Automatic vertical scale. Low hills and high mountains look equally steep, so a site with 300 m of relief shows as much shape as the Alps.
 - A **?** button opens a key that points at every control and explains it. Numbers follow the number format in your Home Assistant profile.
 - Range rings in miles, kilometres or nautical miles.
@@ -125,7 +126,9 @@ places:
 
 Use this to spot one aircraft among the rest, for example when someone you know is flying in.
 
-**From the card.** Press **Traffic** in the bottom bar. The panel has the tags switch, the Show switch, an entry box and the watch list. Type a flight number (`BA285`), a callsign or a tail number (`G-XLEE`) and press Add. The card sends it to the Flightradar24 integration's watch list, so every device shows it. Press × to stop watching.
+**From the data card.** Select an aircraft and press **Watch** next to Close. The card sends its flight number (or registration if there is none). Press **Unwatch** to remove it.
+
+**From the panel.** Press **Traffic** in the bottom bar. The panel has the tags switch, the Show switch, an entry box and the watch list. Type a flight number (`BA285`), a callsign or a tail number (`G-XLEE`) and press Add. The card sends it to the Flightradar24 integration's watch list, so every device shows it. Press × to stop watching.
 
 **From the config.** `highlight: [BA285, N123AB]` marks those aircraft whenever they are in your area. These entries show as "config" in the panel and are changed in the config only.
 
