@@ -153,7 +153,7 @@ class Airspace3DCard extends HTMLElement {
       this._sc = createScene(this._wrap, {
         ...t, lat0, lon0, title: c.title, rings, places: c.places, homeLabel: c.home_label, exaggeration: keep.exaggeration || c.exaggeration,
         terrainStyle: keep.terrainStyle || c.terrain_style, view: keep.view || c.view, autoRotate: c.auto_rotate, rotate: keep.rotating, eyeHeightM: c.eye_height_ft * 0.3048,
-        showTags: keep.showTags, selectId: keep.selectId, viewHalf: c.radius_km * 1000,
+        showTags: keep.showTags, focus: keep.focus, selectId: keep.selectId, viewHalf: c.radius_km * 1000,
         area: this._hasArea() ? { small: c.radius_km * 1000, wide: c.radius_wide_km * 1000, current: area, onChange: v => this._setArea(v) } : null,
         contourIntervalFt: c.contour_interval_ft, contourIndexEvery: c.contour_index_every, distUnit: c.ring_unit, ticker: c.ticker, highlightColor: c.highlight_color,
         watch: { canAdd: !c.demo && !!this._ents().add, onAdd: v => { const E = this._ents(); if (E.add) this._setText(E.add, v); }, onRemove: v => { const E = this._ents(); if (E.del && v) this._setText(E.del, v); } },

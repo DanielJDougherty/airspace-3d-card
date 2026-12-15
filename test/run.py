@@ -104,6 +104,10 @@ with sync_playwright() as p:
       const inp=R().querySelector('.pop input'); inp.value=' ba-285 '; R().querySelector('form.add').requestSubmit(); out.note=R().querySelector('.note').textContent.slice(0,12);
       R().querySelector('.pop .wx').click(); out.calls=window.calls.map(c=>c[0]+'.'+c[1]+' '+c[2].entity_id.split('.')[1]+'='+c[2].value);
       R().querySelectorAll('.pop .wsel')[1].click(); await fr(); out.far_card=[R().querySelector('.card h2')?.textContent, ...[...R().querySelectorAll('.card dd')].slice(0,2).map(d=>d.textContent), [...R().querySelectorAll('.card dt')].map(d=>d.textContent).includes('ETA')];
+      R().querySelector('[data-b=pop-close]').click(); R().querySelector('.card button.x')?.click(); R().querySelector('[data-b=t-labels]').click(); R().querySelector('[data-b=tg-on]').click();
+      const vis=()=>[...R().querySelectorAll('.lbl')].filter(l=>l.style.display!=='none').map(l=>l.textContent.slice(0,6)).sort();
+      await fr(); out.focus_off=vis().length; R().querySelector('[data-b=fc-hl]').click(); await fr(); await fr(); out.focus_on=vis(); out.focus_ticker=tk().map(t=>t.slice(0,8)); out.focus_sub=R().querySelector('.sub').textContent.slice(0,40);
+      R().querySelector('[data-b=fc-all]').click(); await fr(); out.focus_back=vis().length; R().querySelector('[data-b=tg-off]').click(); R().querySelectorAll('.pop .wsel')[1].click(); await fr();
       setHass(0, ['far1']); await fr(); out.after_remove_list=[...R().querySelectorAll('.pop .w')].length; out.after_remove_ticker=tk().slice(0,3);
       R().querySelector('[data-b=pop-close]').click(); out.pop_closed=R().querySelector('.pop').hidden; return out; })()""")
     p4.evaluate("(async()=>{card.shadowRoot.querySelector('[data-b=tg-on]').click(); card.shadowRoot.querySelector('[data-b=t-labels]').click(); card._sc.frame();})()")

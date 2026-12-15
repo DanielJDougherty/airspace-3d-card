@@ -130,8 +130,11 @@ Use this to spot one aircraft among the rest, for example when someone you know 
 What a watched aircraft gets:
 
 - Its own colour for the marker, lines and tag, and a thin trail at altitude.
+- A halo that pulses around the marker, so it is easy to find in busy airspace. The halo is static when the device asks for reduced motion.
 - A tag even when Tags is off.
 - First place in the ticker, with flight number and callsign.
+
+**Show: All / Watched.** The same panel has a Show switch. "Watched" hides all other aircraft, tags and ticker entries. An aircraft that you select stays visible. With nothing watched, the switch has no effect. To keep the other aircraft as plain markers and label only the watched ones, leave Show on All and set Tags to Off.
 
 Things to know:
 

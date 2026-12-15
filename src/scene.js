@@ -27,6 +27,7 @@ export const HTML = `
 <aside class="card" hidden aria-live="polite"></aside>
 <div class="pop" hidden role="dialog" aria-label="Tags and watched flights">
   <div class="prow"><span class="cap">Tags</span><button data-b="tg-on" aria-pressed="true">On</button><button data-b="tg-off" aria-pressed="false">Off</button><span class="sp"></span><button data-b="pop-close">Close</button></div>
+  <div class="prow"><span class="cap">Show</span><button data-b="fc-all" aria-pressed="true">All</button><button data-b="fc-hl" aria-pressed="false">Watched</button></div>
   <div class="cap wcap">Watched flights</div>
   <form class="add"><input type="text" maxlength="24" placeholder="Flight no, callsign or tail no" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Flight to watch"><button type="submit">Add</button></form>
   <div class="note" aria-live="polite"></div>
@@ -296,6 +297,11 @@ export function createScene(root, o) {
   /* Watched aircraft: a thin trail at altitude, always on, in the highlight colour. */
   const MAXHL = 12, HLN = 360;
   const hlGeo = new THREE.BufferGeometry(), hlPos = new Float32Array(MAXHL * HLN * 2 * 3); hlGeo.setAttribute('position', new THREE.BufferAttribute(hlPos, 3));
+  /* Watched aircraft also get a soft halo that grows and fades, like a radar ping. */
+  const haloTex = tex(Object.assign(g => { g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(32, 32, 27, 0, Math.PI * 2); g.stroke(); }, { s: 64 }));
+  const haloGeo = new THREE.BufferGeometry(), haloPos = new Float32Array(MAXHL * 3); haloGeo.setAttribute('position', new THREE.BufferAttribute(haloPos, 3)); haloGeo.setDrawRange(0, 0);
+  const haloMat = new THREE.PointsMaterial({ size: 26, sizeAttenuation: false, map: haloTex, color: C_HL, transparent: true, depthWrite: false, depthTest: false, fog: false });
+  const halo = new THREE.Points(haloGeo, haloMat); halo.frustumCulled = false; scene.add(halo);
   const hlTrail = new THREE.LineSegments(hlGeo, new THREE.LineBasicMaterial({ color: C_HL, transparent: true, opacity: 0.8, fog: false })); hlTrail.frustumCulled = false; hlGeo.setDrawRange(0, 0); scene.add(hlTrail);
   const curtGeo = new THREE.BufferGeometry(); const curtPos = new Float32Array(361 * 2 * 3); curtGeo.setAttribute('position', new THREE.BufferAttribute(curtPos, 3));
   const curtain = new THREE.LineSegments(curtGeo, new THREE.LineBasicMaterial({ color: '#ffb547', transparent: true, opacity: 0.28, fog: false })); curtain.frustumCulled = false; curtain.visible = false; scene.add(curtain);
@@ -468,7 +474,8 @@ export function createScene(root, o) {
   B('s-contour').onclick = () => setTerrainStyle('contour'); B('s-grid').onclick = () => setTerrainStyle('grid');
   /* The Tags button opens a panel: tags on or off, and the watched flights. */
   const pop = q('.pop'), wl = q('.wl'), noteEl = q('.note'), addForm = q('form.add'), addInput = addForm.querySelector('input');
-  let watch = [], watchKey = null;
+  let watch = [], watchKey = null, focus = !!o.focus;   // focus: draw the watched aircraft only
+  function setFocus(v) { focus = v; press(['fc-all', 'fc-hl'], v ? 'fc-hl' : 'fc-all'); lastTick = 0; }
   function setTags(v) { showTags = v; B('t-labels').setAttribute('aria-pressed', String(v)); press(['tg-on', 'tg-off'], v ? 'tg-on' : 'tg-off'); }
   function renderWatch() {
     const key = JSON.stringify(watch); if (key === watchKey) return; watchKey = key;
@@ -481,6 +488,7 @@ export function createScene(root, o) {
   addForm.hidden = !o.watch?.canAdd;
   B('t-labels').onclick = () => openPop(pop.hidden);
   B('tg-on').onclick = () => setTags(true); B('tg-off').onclick = () => setTags(false); B('pop-close').onclick = () => openPop(false);
+  B('fc-all').onclick = () => setFocus(false); B('fc-hl').onclick = () => setFocus(true);
   for (const ev of ['keydown', 'keyup', 'keypress']) addInput.addEventListener(ev, e => e.stopPropagation());
   addForm.addEventListener('submit', e => {
     e.preventDefault(); const v = addInput.value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, ''); if (!v || !o.watch?.canAdd) return;
@@ -491,7 +499,7 @@ export function createScene(root, o) {
     if (x) { const w = watch[+x.dataset.i]; if (w && o.watch?.onRemove) { o.watch.onRemove(w.query); noteEl.textContent = `Removing ${w.label}.`; } return; }
     if (b) { const w = watch[+b.dataset.i]; if (w && w.id != null && traffic.has(w.id)) select(w.id); }
   });
-  setTags(showTags);
+  setTags(showTags); setFocus(focus);
   if (o.area) {
     q('.grp.area').hidden = false;
     for (const key of ['small', 'wide']) { const b = B('a-' + key); b.textContent = `${fmt(o.area[key] / UNIT[o.distUnit])} ${o.distUnit}`; b.setAttribute('aria-pressed', String(o.area.current === key)); b.title = `Terrain radius ${fmt(o.area[key] / 1000)} km`; b.onclick = () => { if (o.area.current !== key) o.area.onChange(key); }; }
@@ -536,6 +544,7 @@ export function createScene(root, o) {
     const doMask = tnow - lastMask > 250; if (doMask) lastMask = tnow;
     const doHist = tnow - lastHist > 5000; if (doHist) lastHist = tnow;
     const doTick = tnow - lastTick > 1000, near = []; if (doTick) lastTick = tnow;
+    const focusOn = focus && lastHl > 0;   // with nothing watched, show everything
     for (const a of traffic.values()) {
       if (i >= MAXA) break;
       const s = stateNow(a, now);
@@ -546,8 +555,9 @@ export function createScene(root, o) {
       const sel = a.id === selectedId, stale = !a.demo && s.dt >= 90;
       const hd = Math.hypot(s.x, s.z);
       if (R0 && hd <= R0.r) inner++;
+      if (a.hl) { if (nHl < MAXHL) haloPos.set([p.x, p.y, p.z], nHl * 3); nHl++; }
+      if (focusOn && !a.hl && !sel) { a.vis = null; a.el.style.display = 'none'; continue; }   // watched-only view
       if (doTick && (!a.onGround || a.hl)) near.push([hd, a, s]);
-      if (a.hl) nHl++;
       ptsPos.set([p.x, p.y, p.z], i * 3);
       const c = sel ? C_WHITE : a.hl ? C_HL : stale ? C_DIM : C_AMBER; ptsCol.set([c.r, c.g, c.b], i * 3);
       const r = a.trk * Math.PI / 180, lead = a.gs * KT * 60;
@@ -573,6 +583,8 @@ export function createScene(root, o) {
       i++;
     }
     if (doTick) { if (TICK > 0) renderTicker(near); hlGeo.setDrawRange(0, hlVi); hlGeo.attributes.position.needsUpdate = true; lastHl = nHl; }
+    haloGeo.setDrawRange(0, Math.min(nHl, MAXHL)); haloGeo.attributes.position.needsUpdate = true;
+    if (nHl) { const ph = prefersReduced ? 0.4 : (tnow % 1700) / 1700; haloMat.size = 18 + 24 * ph; haloMat.opacity = prefersReduced ? 0.7 : 0.9 * Math.pow(1 - ph, 1.4); }
     ptsGeo.setDrawRange(0, i); ptsGeo.attributes.position.needsUpdate = true; ptsGeo.attributes.color.needsUpdate = true;
     vecGeo.setDrawRange(0, vi); vecGeo.attributes.position.needsUpdate = true; vecGeo.attributes.color.needsUpdate = true;
     if (selA) {
@@ -600,7 +612,7 @@ export function createScene(root, o) {
     const dist = camera.position.distanceTo(controls.target);
     if (mode === 'house') { scene.fog.near = HALF * 0.5; scene.fog.far = HALF * 3; }
     else { scene.fog.near = dist * 0.7; scene.fog.far = dist * 2.6 + HALF; }
-    if (tnow - lastSub > 1000) { lastSub = tnow; sub.textContent = `${traffic.size} aircraft${lastHl ? ` · ${lastHl} watched` : ''}${R0 ? ` · ${inner} within ${R0.t.toLowerCase()}` : ''} · home ${fmt(HOME_ELEV / FT)} ft · ${mode === 'house' ? `eye +${fmt(EYE_M / FT)} ft · scroll to zoom` : 'vert ×' + EXAG}`; }
+    if (tnow - lastSub > 1000) { lastSub = tnow; sub.textContent = `${traffic.size} aircraft${lastHl ? ` · ${lastHl} watched${focusOn ? ' only shown' : ''}` : ''}${R0 ? ` · ${inner} within ${R0.t.toLowerCase()}` : ''} · home ${fmt(HOME_ELEV / FT)} ft · ${mode === 'house' ? `eye +${fmt(EYE_M / FT)} ft · scroll to zoom` : 'vert ×' + EXAG}`; }
     if (tnow - lastCard > 1000) { lastCard = tnow; renderCard(false); }
     controls.update();
     renderer.render(scene, camera);
@@ -613,7 +625,7 @@ export function createScene(root, o) {
     live, startDemo, setStatus, resize, frame,
     get source() { return source; },
     setWatch(list) { watch = Array.isArray(list) ? list : []; if (!pop.hidden) renderWatch(); else watchKey = null; },
-    getState() { return { view: mode, exaggeration: EXAG, terrainStyle: tStyle, showTags, selectId: selectedId, rotating: controls.autoRotate }; },
+    getState() { return { view: mode, exaggeration: EXAG, terrainStyle: tStyle, showTags, focus, selectId: selectedId, rotating: controls.autoRotate }; },
     start() { if (!raf) { resize(); raf = requestAnimationFrame(loop); } },
     stop() { if (raf) cancelAnimationFrame(raf); raf = 0; },
     dispose() { this.stop(); controls.dispose(); renderer.dispose(); renderer.forceContextLoss?.(); scene.traverse(x => { x.geometry?.dispose?.(); x.material?.dispose?.(); }); },
