@@ -592,12 +592,25 @@ export function createScene(root, o) {
     ['.tl .sub', 'Summary', 'Aircraft count, watched count, aircraft inside the first ring, ground height at home, vertical scale.'],
     ['.status', 'Status', 'Data source and time of the last position fix. Red means a problem; the text says what.'],
     ['.ticker', 'Ticker', 'Nearest aircraft: distance and direction from home, altitude, angle above the horizon. Tap one to select it.'],
-    ['[aria-label="View"]', 'View', '<b>Orbit</b> turns slowly around home until you touch it. <b>From home</b> looks around from above your house. <b>Top</b> is a map view; in Top, <b>ATC</b> switches to a flat radar-style view with data blocks (callsign, altitude and speed, route).'],
+    ['[aria-label="View"]', 'View', '<b>Orbit</b> turns slowly around home until you touch it. <b>From home</b> looks around from above your house. <b>Top</b> is a map view.'],
+    ['[data-b="v-atc"]', 'ATC', 'Only in Top view. A flat radar-style plan view with airports and navaids. See "ATC view" below.'],
     ['[aria-label="Vertical scale"]', 'Vertical scale', '<b>×1</b> is true scale. The <b>middle</b> button is the auto scale: it stretches heights so low hills and high mountains look equally steep. Its value changes with the land in view. The <b>third</b> doubles it.'],
     ['[aria-label="Terrain style"]', 'Terrain style', 'Contour lines or a wireframe grid.'],
     ['.grp.area', 'Area', 'Small or large terrain square. Each device keeps its own choice.'],
     ['[data-b="t-labels"]', 'Traffic', 'Tags on or off, all aircraft or watched only, and the list of watched flights.'],
     ['[data-b="help"]', 'Help', 'This key.']];
+  const AIR_KEY = `<h3>Aircraft</h3><ul>
+        <li><code>BAW123</code><span>Callsign. Tap it, or the marker, for the data card.</span></li>
+        <li><code>350↓ 420</code><span>Altitude in hundreds of feet, climbing ↑ or descending ↓, ground speed in knots.</span></li>
+        <li><span>Lines</span><span>The vertical line drops to the ground point. The short line ahead is one minute of travel.</span></li></ul>`;
+  const ATC_KEY = `<h3>ATC view</h3><ul>
+        <li><span>Triangle</span><span>Aircraft, pointing along its track. Dots behind it are its last positions; the line ahead is one minute of travel.</span></li>
+        <li><code>SKW6052</code><span>Data block: callsign, then altitude in feet and ground speed in knots, then route (from &gt; to).</span></li>
+        <li><span style="color:#5aa9ff">Blue airport</span><span>Has a control tower. <code>CT 124.0</code> is the tower frequency.</span></li>
+        <li><span style="color:#d86fd6">Magenta airport</span><span>No tower. The number is the CTAF or UNICOM frequency.</span></li>
+        <li><span>Runways</span><span>Drawn to scale. A circle marks airports with runways up to 8,069 ft. A dot or ring marks an airport without runway data.</span></li>
+        <li><span style="color:#5aa9ff">Hexagon</span><span>VOR, with ident and frequency. A dotted circle is an NDB.</span></li>
+        <li><span>Not for navigation</span><span>Airport data from OurAirports. It can be out of date.</span></li></ul>`;
   const helpEl = q('.help'), marks = q('.help .marks'), keyEl = q('.help .key');
   let helpVis = [];
   function placeMarks() {
@@ -618,10 +631,7 @@ export function createScene(root, o) {
       keyEl.innerHTML = `<header><h2>What's what</h2><button data-b="help-close">Close</button></header>
         <ol>${helpVis.map(([, t, d], i) => `<li><i>${i + 1}</i><span><b>${t}.</b> ${d}</span></li>`).join('')}</ol>
         <h3>Settings</h3><p style="margin:0">Range rings, distance units, area sizes, place labels and the title are card settings. Edit the dashboard, open this card and change its YAML. <a href="https://github.com/Eastyuk/airspace-3d-card#configuration" target="_blank" rel="noopener">All options</a></p>
-        <h3>Aircraft</h3><ul>
-        <li><code>BAW123</code><span>Callsign. Tap it, or the marker, for the data card.</span></li>
-        <li><code>350↓ 420</code><span>Altitude in hundreds of feet, climbing ↑ or descending ↓, ground speed in knots.</span></li>
-        <li><span>Lines</span><span>The vertical line drops to the ground point. The short line ahead is one minute of travel.</span></li></ul>
+        ${atc ? ATC_KEY + AIR_KEY : AIR_KEY + ATC_KEY}
         <h3>Move the view</h3><ul>
         <li><span>Drag</span><span>Turn the view.</span></li>
         <li><span>Wheel / pinch</span><span>Zoom.</span></li>

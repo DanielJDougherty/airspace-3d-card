@@ -23,9 +23,9 @@ The card reads your home location from Home Assistant, downloads open elevation 
 - Ticker with the nearest aircraft: distance, direction, altitude and elevation angle from home. Tap one to select it.
 - Selected aircraft: azimuth and elevation from home, slant range, height above home, terrain height below, track at altitude.
 - Three views: Orbit, From home (look around from above your house), Top.
-- ATC view (in Top): a flat radar-style plan view with track symbols, trail dots, one-minute leader lines and three-line data blocks (callsign, altitude and speed, route), range rings, compass ticks and the coastline. Airports in sectional-chart style (blue with a tower, magenta without, runways to scale, ident and tower or CTAF frequency) and VOR/NDB navaids. Airport data: [OurAirports](https://ourairports.com/data/), public domain. Not for navigation.
+- ATC view: a flat, radar-style plan view in Top mode, with data blocks, airports, runways and navaids. See [ATC view](#atc-view).
 - Automatic vertical scale. Low hills and high mountains look equally steep, so a site with 300 m of relief shows as much shape as the Alps.
-- A **?** button opens a key that points at every control and explains it. Numbers follow the number format in your Home Assistant profile.
+- A **?** button opens a key that points at every control and explains it, with a legend for the ATC view. Numbers follow the number format in your Home Assistant profile.
 - Range rings in miles, kilometres or nautical miles.
 - Watched flights: pick out chosen aircraft by flight number, callsign or tail number. They get their own colour, are always labelled, and come first in the ticker. Add them from the card itself or from the config.
 - Two terrain sizes with an Area switch. Each device remembers its own choice, so a phone can stay small while a PC shows more land.
@@ -123,6 +123,42 @@ places:
   - { name: Airport, lat: 47.2602, lon: 11.3439 }
   - { name: Summit, lat: 47.3122, lon: 11.3826 }
 ```
+
+## ATC view
+
+Press **Top**, then **ATC**. The card changes to a flat plan view, like a radar scope or a sectional chart. Press **ATC** again, or any other view, to go back. Your vertical scale comes back when you leave.
+
+![ATC view](https://raw.githubusercontent.com/Eastyuk/airspace-3d-card/main/docs/atc.jpg)
+
+**Aircraft**
+
+| Symbol | Meaning |
+| --- | --- |
+| Triangle | Aircraft, pointing along its track. Amber for normal traffic, the watch colour for watched flights, white when selected. |
+| Dots behind | The last positions reported. |
+| Line ahead | One minute of travel at the current ground speed. |
+| Data block | Line 1: callsign. Line 2: altitude in feet and ground speed in knots. Line 3: route, from > to (IATA codes), when the data source has it. |
+
+Tap a triangle or a data block to open the data card. Tags, Show All / Watched and the watch list work the same as in 3D.
+
+**Map**
+
+| Symbol | Meaning |
+| --- | --- |
+| Blue airport | Airport with a control tower. `CT 124.0` is the tower frequency. |
+| Magenta airport | Airport without a tower. The number is the CTAF or UNICOM frequency. |
+| Runway lines | Runways to scale. A circle marks airports with runways up to 8,069 ft, as on a sectional chart. |
+| Small dot or ring | Airport without runway data. A filled dot has a hard surface. |
+| Blue hexagon | VOR, VOR-DME or VORTAC, with ident and frequency. |
+| Dotted circle | NDB. |
+| Blue line | Coastline. Faint lines are the bright terrain contours. |
+| Rings, ticks, N/E/S/W | Your range rings, a tick every 10°, and the compass points. North is up. |
+
+Small airports, frequencies and navaid frequencies show as you zoom in, so the map stays readable.
+
+**Airport data.** From [OurAirports](https://ourairports.com/data/) (public domain): 49,000 airports and seaplane bases (no heliports or closed airports) and 11,000 navaids, worldwide. The data is packed into 1° tiles on this repository's [`data` branch](https://github.com/Eastyuk/airspace-3d-card/tree/data). The card downloads the 2 to 4 tiles around your home through jsDelivr the first time you open the ATC view. To turn it off, set `airports: false`.
+
+**Not for navigation.** The data is a snapshot and can be out of date. Airspace boundaries (Class B, C, D) are not shown. Data blocks can overlap in busy airspace.
 
 ## Watched flights
 
