@@ -25,7 +25,7 @@ export const HTML = `
 <div class="labels"></div>
 <div class="hud tl"><h1></h1><div class="sub"></div><div class="status" data-state="wait"><span class="dot"></span><span class="status-text">Starting</span></div></div>
 <aside class="card" hidden aria-live="polite"></aside>
-<div class="pop" hidden role="dialog" aria-label="Tags and watched flights">
+<div class="pop" hidden role="dialog" aria-label="Traffic: tags, filter and watched flights">
   <div class="prow"><span class="cap">Tags</span><button data-b="tg-on" aria-pressed="true">On</button><button data-b="tg-off" aria-pressed="false">Off</button><span class="sp"></span><button data-b="pop-close">Close</button></div>
   <div class="prow"><span class="cap">Show</span><button data-b="fc-all" aria-pressed="true">All</button><button data-b="fc-hl" aria-pressed="false">Watched</button></div>
   <div class="cap wcap">Watched flights</div>
@@ -39,7 +39,7 @@ export const HTML = `
   <div class="grp" role="group" aria-label="Vertical scale"><span class="cap">Vert</span><button data-b="x1">×1</button><button data-b="x2">×2</button><button data-b="x3">×3</button></div>
   <div class="grp" role="group" aria-label="Terrain style"><span class="cap">Terrain</span><button data-b="s-contour">Contour</button><button data-b="s-grid">Grid</button></div>
   <div class="grp area" role="group" aria-label="Terrain area" hidden><span class="cap">Area</span><button data-b="a-small" aria-pressed="false"></button><button data-b="a-wide" aria-pressed="false"></button></div>
-  <div class="grp" role="group" aria-label="Overlays"><button data-b="t-labels" aria-pressed="true" aria-haspopup="dialog" aria-expanded="false">Tags</button></div>
+  <div class="grp" role="group" aria-label="Traffic"><button data-b="t-labels" aria-pressed="false" aria-haspopup="dialog" aria-expanded="false">Traffic</button></div>
   <a class="credit" href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain: Mapzen Terrain Tiles</a>
 </nav></div>`;
 
@@ -472,17 +472,17 @@ export function createScene(root, o) {
   B('v-orbit').onclick = () => setMode('orbit'); B('v-house').onclick = () => setMode('house'); B('v-top').onclick = () => setMode('top');
   B('x1').onclick = () => setExag(1); B('x2').onclick = () => setExag(2); B('x3').onclick = () => setExag(3);
   B('s-contour').onclick = () => setTerrainStyle('contour'); B('s-grid').onclick = () => setTerrainStyle('grid');
-  /* The Tags button opens a panel: tags on or off, and the watched flights. */
+  /* The Traffic button opens a panel: tags on or off, all or watched only, and the watched flights. The button is lit while the panel is open. */
   const pop = q('.pop'), wl = q('.wl'), noteEl = q('.note'), addForm = q('form.add'), addInput = addForm.querySelector('input');
   let watch = [], watchKey = null, focus = !!o.focus;   // focus: draw the watched aircraft only
   function setFocus(v) { focus = v; press(['fc-all', 'fc-hl'], v ? 'fc-hl' : 'fc-all'); lastTick = 0; }
-  function setTags(v) { showTags = v; B('t-labels').setAttribute('aria-pressed', String(v)); press(['tg-on', 'tg-off'], v ? 'tg-on' : 'tg-off'); }
+  function setTags(v) { showTags = v; press(['tg-on', 'tg-off'], v ? 'tg-on' : 'tg-off'); }
   function renderWatch() {
     const key = JSON.stringify(watch); if (key === watchKey) return; watchKey = key;
     wl.innerHTML = watch.length ? watch.map((w, i) => `<div class="w"><button class="wsel" data-i="${i}" title="${esc(w.title || '')}"><b>${esc(w.label)}</b> <span class="k">${esc(w.sub || '')}</span></button>${w.fixed ? '<span class="k fx">config</span>' : `<button class="wx" data-i="${i}" aria-label="Stop watching ${esc(w.label)}">×</button>`}</div>`).join('') : '<div class="k">None.</div>';
   }
   function openPop(v) {
-    pop.hidden = !v; B('t-labels').setAttribute('aria-expanded', String(v));
+    pop.hidden = !v; B('t-labels').setAttribute('aria-expanded', String(v)); B('t-labels').setAttribute('aria-pressed', String(v));
     if (v) { pop.style.bottom = (root.clientHeight - q('.bot').offsetTop + 8) + 'px'; noteEl.textContent = ''; renderWatch(); }
   }
   addForm.hidden = !o.watch?.canAdd;

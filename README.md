@@ -123,7 +123,7 @@ places:
 
 Use this to spot one aircraft among the rest, for example when someone you know is flying in.
 
-**From the card.** Press **Tags** in the bottom bar. The panel has the tags switch, an entry box and the watch list. Type a flight number (`BA285`), a callsign or a tail number (`G-XLEE`) and press Add. The card sends it to the Flightradar24 integration's watch list, so every device shows it. Press × to stop watching.
+**From the card.** Press **Traffic** in the bottom bar. The panel has the tags switch, the Show switch, an entry box and the watch list. Type a flight number (`BA285`), a callsign or a tail number (`G-XLEE`) and press Add. The card sends it to the Flightradar24 integration's watch list, so every device shows it. Press × to stop watching.
 
 **From the config.** `highlight: [BA285, N123AB]` marks those aircraft whenever they are in your area. These entries show as "config" in the panel and are changed in the config only.
 
