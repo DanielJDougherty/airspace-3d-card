@@ -1,7 +1,7 @@
 import { createScene, HTML, CSS } from './scene.js';
 import { loadDEM, flatDEM, DEFAULT_TERRAIN_URL } from './terrain.js';
 
-const VERSION = '0.1.3';
+const VERSION = '0.1.4';
 const UNIT = { mi: 1609.344, km: 1000, nm: 1852 };
 const AREA_KEY = 'airspace-3d-card.area';
 const RING_STYLE = [{ c: '#ffb547', o: 0.55 }, { c: '#5fe3cf', o: 0.35 }, { c: '#5fe3cf', o: 0.28 }];
@@ -26,13 +26,13 @@ class Airspace3DCard extends HTMLElement {
       ring_unit: unit,
       places: Array.isArray(c.places) ? c.places.filter(p => p && p.name && isFinite(+p.lat) && isFinite(+p.lon)) : [],
       home_label: c.home_label ?? 'Home',
-      exaggeration: [1, 2, 3].includes(+c.exaggeration) ? +c.exaggeration : 2,
+      exaggeration: [1, 2, 3].includes(+c.exaggeration) ? +c.exaggeration : 0,
       terrain_style: c.terrain_style === 'grid' ? 'grid' : 'contour',
       view: ['orbit', 'top', 'house'].includes(c.view) ? c.view : 'orbit',
       auto_rotate: c.auto_rotate !== false,
       eye_height_ft: +c.eye_height_ft || 400,
       contour_interval_ft: +c.contour_interval_ft || 0,
-      contour_index_every: Math.max(1, +c.contour_index_every || 4),
+      contour_index_every: Math.max(0, +c.contour_index_every || 0),
       terrain_url: c.terrain_url || DEFAULT_TERRAIN_URL,
       terrain_zoom: +c.terrain_zoom || undefined,
       ticker: c.ticker === false ? 0 : Math.min(20, Math.max(0, c.ticker === undefined || c.ticker === true ? 5 : +c.ticker || 0)),
@@ -131,7 +131,7 @@ class Airspace3DCard extends HTMLElement {
     try {
       t = await loadDEM({ lat0, lon0, half, step: c.grid_m, url: c.terrain_url, zoom: c.terrain_zoom, onProgress: (d, n) => this._status('wait', `Loading terrain ${d}/${n}`) });
     } catch (e) {
-      t = flatDEM(half, c.grid_m); note = 'Terrain unavailable (' + (e.message || e) + ') · flat';
+      t = flatDEM(half, c.grid_m); note = 'Terrain download failed (' + (e.message || e) + ') · flat terrain';
     }
     if (gen !== this._gen) return;
     const UM = UNIT[c.ring_unit];
@@ -169,7 +169,8 @@ class Airspace3DCard extends HTMLElement {
     }
     if (st.last_updated === this._stamp) return;
     this._stamp = st.last_updated;
-    sc.live(flights, Date.parse(st.last_updated) || Date.now(), this._note ? 'flat terrain' : 'Home Assistant');
+    sc.live(flights, Date.parse(st.last_updated) || Date.now(), 'Home Assistant');
+    if (this._note) sc.setStatus('error', this._note + ' · traffic is live');
   }
 }
 

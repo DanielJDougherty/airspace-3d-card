@@ -101,7 +101,9 @@ export function createScene(root, o) {
   const q = s => root.querySelector(s), B = id => root.querySelector(`[data-b="${id}"]`);
   const elevAt = (i, j) => Math.max(0, dem[j * N + i]);
   const HOME_ELEV = Math.max(0, dem[((N - 1) / 2) * N + (N - 1) / 2]);
-  let MAX_E = 1; for (let k = 0; k < dem.length; k++) if (dem[k] > MAX_E) MAX_E = dem[k];
+  let MAX_E = 1, MIN_E = 1e9; for (let k = 0; k < dem.length; k++) { const e = dem[k]; if (e > MAX_E) MAX_E = e; if (e > 0 && e < MIN_E) MIN_E = e; }
+  if (MIN_E > MAX_E) MIN_E = 0;
+  const RELIEF = MAX_E - MIN_E;   // metres between the lowest and highest land in view
   const toXZ = (lat, lon) => ({ x: (lon - LON0) * M_LON, z: -(lat - LAT0) * M_LAT });
   function groundM(x, z) {
     const fi = (x + HALF) / STEP, fj = (z + HALF) / STEP;
@@ -109,7 +111,7 @@ export function createScene(root, o) {
     const i = Math.min(N - 2, Math.floor(fi)), j = Math.min(N - 2, Math.floor(fj)), a = fi - i, b = fj - j;
     return elevAt(i, j) * (1 - a) * (1 - b) + elevAt(i + 1, j) * a * (1 - b) + elevAt(i, j + 1) * (1 - a) * b + elevAt(i + 1, j + 1) * a * b;
   }
-  let EXAG = o.exaggeration || 2;
+  let EXAG = o.exaggeration || (MAX_E < 1000 ? 3 : 2);   // auto: low hills get more vertical scale
   const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const VH = o.viewHalf || HALF;   // camera and marker scale: stays the same when the terrain area changes
   q('h1').textContent = o.title;
@@ -154,10 +156,14 @@ export function createScene(root, o) {
   scene.add(new THREE.LineSegments(seaGeo, gridMat));
 
   /* Contours: marching squares. Interval and index from config (default 250 ft, index every 4th). Coastline at 2 m. */
-  const CI_FT = o.contourIntervalFt || [50, 100, 250, 500, 1000, 2000].find(x => x >= MAX_E / FT / 24) || 2000;
-  const CI = CI_FT * FT, IDXN = o.contourIndexEvery || 4;
+  /* Auto contour interval: from the relief in view (not the highest peak), at most about 28 lines.
+     Each interval has a matching index step so the bright lines fall on round heights. */
+  const CI_SET = [[10, 5], [20, 5], [25, 4], [50, 4], [100, 5], [200, 5], [250, 4], [500, 4], [1000, 5], [2000, 5]];
+  const ciAuto = CI_SET.find(([ft]) => RELIEF / FT / ft <= 28) || CI_SET[CI_SET.length - 1];
+  const CI_FT = o.contourIntervalFt || ciAuto[0];
+  const CI = CI_FT * FT, IDXN = o.contourIndexEvery || (o.contourIntervalFt ? 4 : ciAuto[1]);
   const cPos = [], cCol = [], cLev = [], cIdx = [];
-  const C_IDX = new THREE.Color('#a8fff4'), C_MIN = new THREE.Color('#1f7d74'), C_COAST = new THREE.Color('#7fe9ff');
+  const C_IDX = new THREE.Color('#a8fff4'), C_MIN = new THREE.Color('#27958a'), C_COAST = new THREE.Color('#7fe9ff');
   const v = [0, 0, 0, 0], cx = [0, 0, 0, 0], cz = [0, 0, 0, 0], pts = [];
   function cell(L, c, isIdx) {
     pts.length = 0;
@@ -526,6 +532,6 @@ export function createScene(root, o) {
     start() { if (!raf) { resize(); raf = requestAnimationFrame(loop); } },
     stop() { if (raf) cancelAnimationFrame(raf); raf = 0; },
     dispose() { this.stop(); controls.dispose(); renderer.dispose(); renderer.forceContextLoss?.(); scene.traverse(x => { x.geometry?.dispose?.(); x.material?.dispose?.(); }); },
-    info: { homeElev: HOME_ELEV, maxElev: MAX_E, n: N, contourFt: CI_FT, segs: cLev.length / 2 }
+    info: { homeElev: HOME_ELEV, maxElev: MAX_E, minElev: MIN_E, n: N, contourFt: CI_FT, indexEvery: IDXN, exag: EXAG, segs: cLev.length / 2 }
   };
 }

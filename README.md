@@ -91,9 +91,9 @@ The card works best as the only card in a **Panel** view.
 | `ticker` | `5` | Number of nearest aircraft in the ticker. `0` or `false` hides it. |
 | `view` | `orbit` | Start view: `orbit`, `top` or `house`. |
 | `terrain_style` | `contour` | `contour` or `grid`. |
-| `exaggeration` | `2` | Vertical scale: 1, 2 or 3. |
-| `contour_interval_ft` | auto | Contour interval. Auto picks 50 to 2000 ft from the local relief. |
-| `contour_index_every` | `4` | Every n-th contour is a bright index contour. |
+| `exaggeration` | auto | Vertical scale: 1, 2 or 3. Auto uses 3 where the highest point in view is under 1,000 m, and 2 elsewhere. |
+| `contour_interval_ft` | auto | Contour interval. Auto picks 10 to 2000 ft from the relief in view (highest minus lowest land), for about 28 lines at most. |
+| `contour_index_every` | auto | Every n-th contour is a bright index contour. Auto puts the bright lines on round heights (4 or 5). With your own `contour_interval_ft` the default is 4. |
 | `eye_height_ft` | `400` | Eye height above home in the From home view. |
 | `auto_rotate` | `true` | Slow rotation in Orbit view until you touch it. |
 | `height` | `70vh` | CSS height. Panel and sections views set this automatically. |
@@ -127,7 +127,7 @@ The Area buttons in the bottom bar switch between `radius_km` and `radius_wide_k
 
 - Source: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, hosted on AWS Open Data), Terrarium format. No key or account.
 - The browser downloads the tiles that cover your area (about 4 to 16 tiles, 1 to 2 MB at the defaults), resamples them to the grid, and keeps the result in the browser (IndexedDB). Later loads do not download again.
-- If the download fails, the card draws flat terrain and says so in the status line.
+- If the download fails, the card draws flat terrain and the status line turns red and says "Terrain download failed".
 
 ### Privacy
 
@@ -150,7 +150,8 @@ Terrain data comes from several open sources, which depend on the region. See th
 | --- | --- | --- |
 | "Home location is not set in Home Assistant" | Home Assistant has no home location (or it is 0, 0). | Set it in Settings → System → General, or add `latitude` and `longitude` to the card. |
 | "... not found · demo traffic" | The sensor in `entity` does not exist. | Install the Flightradar24 integration, or set `entity` to your sensor. |
-| "Terrain unavailable ... flat" | The browser could not download the terrain tiles. | Check internet access and content blockers, then reload. |
+| "Terrain download failed ... flat terrain" (red dot) | The browser could not download the terrain tiles. | Check internet access and content blockers, then reload. |
+| The terrain looks flat, but the status is normal and "home ... ft" is correct | Display scale. One hill is small in a 50 to 80 km view. | Press ×3, press the smaller Area button, or set a smaller `contour_interval_ft`. For a close-up use `radius_km: 10` and `grid_m: 100`. |
 | "Custom element doesn't exist: airspace-3d-card" | The browser has not loaded the card file. | Reload the browser. In the phone app: Settings → Companion app → Debugging → Reset frontend cache. |
 | The terrain is in the wrong place | `latitude` and `longitude` are swapped or have the wrong sign. | West longitudes and south latitudes are negative. |
 
