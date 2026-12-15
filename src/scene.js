@@ -545,7 +545,7 @@ export function createScene(root, o) {
     ['.status', 'Status', 'Data source and time of the last position fix. Red means a problem; the text says what.'],
     ['.ticker', 'Ticker', 'Nearest aircraft: distance and direction from home, altitude, angle above the horizon. Tap one to select it.'],
     ['[aria-label="View"]', 'View', '<b>Orbit</b> turns slowly around home until you touch it. <b>From home</b> looks around from above your house. <b>Top</b> is a map view.'],
-    ['[aria-label="Vertical scale"]', 'Vertical scale', '<b>×1</b> is true scale. <b>Auto</b> stretches heights so low hills and high mountains look equally steep. <b>Auto ×2</b> doubles that.'],
+    ['[aria-label="Vertical scale"]', 'Vertical scale', '<b>×1</b> is true scale. The <b>middle</b> button is the auto scale: it stretches heights so low hills and high mountains look equally steep. Its value changes with the land in view. The <b>third</b> doubles it.'],
     ['[aria-label="Terrain style"]', 'Terrain style', 'Contour lines or a wireframe grid.'],
     ['.grp.area', 'Area', 'Small or large terrain square. Each device keeps its own choice.'],
     ['[data-b="t-labels"]', 'Traffic', 'Tags on or off, all aircraft or watched only, and the list of watched flights.'],
@@ -698,7 +698,10 @@ export function createScene(root, o) {
   }
   function loop() { frame(); raf = requestAnimationFrame(loop); }
 
-  resize(); setTerrainStyle(o.terrainStyle); press(['x1', 'xa', 'x2a'], vmode); setMode(o.view, o.rotate);
+  resize(); setTerrainStyle(o.terrainStyle); const xl = v => '×' + fmt(v, v % 1 ? 1 : 0);
+  B('xa').textContent = xl(V_OF.xa); B('x2a').textContent = xl(V_OF.x2a);
+  B('xa').title = `Auto: ${xl(V_OF.xa)} for the land in view`; B('x2a').title = `Twice auto: ${xl(V_OF.x2a)}`;
+  press(['x1', 'xa', 'x2a'], vmode); setMode(o.view, o.rotate);
 
   return {
     live, startDemo, setStatus, resize, frame,
