@@ -95,7 +95,7 @@ The card works best as the only card in a **Panel** view.
 | `ticker` | `5` | Number of nearest aircraft in the ticker. `0` or `false` hides it. |
 | `view` | `orbit` | Start view: `orbit`, `top` or `house`. |
 | `terrain_style` | `contour` | `contour` or `grid`. |
-| `exaggeration` | auto | Vertical scale of the Auto button, 1 to 20. Auto makes relief × scale about 6 % of the area width, rounded to 0.5, from ×1 to ×10. Example: ×1.5 in the Alps, ×6 in low hills, ×10 on flat land. The bar shows three buttons: ×1, the auto value (for example ×6) and twice the auto value. |
+| `exaggeration` | auto | Vertical scale of the Auto button, 1 to 20. Auto makes relief × scale about 6 % of the area width, rounded to 0.5, from ×1 to ×10. Example: ×1.5 in the Alps, ×6 in low hills, ×10 on flat land. The bar shows three buttons: ×1, the auto value (for example ×6) and twice the auto value. Aircraft get the stretch only up to a band a little above the highest land; above it they rise at true scale, so airliners at cruise stay in view. The data card always shows true altitudes. |
 | `contour_interval_ft` | auto | Contour interval. Auto picks 10 to 2000 ft from the relief in view (highest minus lowest land), for about 28 lines at most. |
 | `contour_index_every` | auto | Every n-th contour is a bright index contour. Auto puts the bright lines on round heights (4 or 5). With your own `contour_interval_ft` the default is 4. |
 | `eye_height_ft` | `400` | Eye height above home in the From home view. |

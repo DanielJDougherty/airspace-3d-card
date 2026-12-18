@@ -301,6 +301,10 @@ export function createScene(root, o) {
   const hp = [[0, 0], [0, 450], [-90, 450], [0, 540], [0, 540], [90, 450], [90, 450], [0, 360], [0, 360], [-90, 450]].map(([x, y]) => new THREE.Vector3(x * HS, y * HS, 0));
   home.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(hp), new THREE.LineBasicMaterial({ color: '#eafff9' })));
   const homeY = () => HOME_ELEV * EXAG;
+  /* Aircraft height on screen. The vertical stretch applies up to a band a little above the highest land, so low traffic
+     stays above the stretched ridges. Above the band, height rises at true scale, so cruise traffic stays in view. */
+  const BAND = Math.max(MAX_E + 600, 1500);
+  const airY = m => EXAG <= 1 || m <= BAND ? m * EXAG : BAND * EXAG + (m - BAND);
   function placeHome() { home.position.set(0, homeY(), 0); }
   placeHome();
 
@@ -686,7 +690,7 @@ export function createScene(root, o) {
     for (const a of traffic.values()) {
       if (i >= MAXA) break;
       const s = stateNow(a, now);
-      const gy = groundM(s.x, s.z) * EXAG, y = a.onGround ? gy + 20 : Math.max(gy + 20, s.altFt * FT * EXAG);
+      const gy = groundM(s.x, s.z) * EXAG, y = a.onGround ? gy + 20 : Math.max(gy + 20, airY(s.altFt * FT));
       let p = new THREE.Vector3(s.x, y, s.z);
       if (a.blendFrom) { const k = Math.min(1, (tnow - a.blendStart) / 1500); p = a.blendFrom.clone().lerp(p, k); if (k >= 1) a.blendFrom = null; }
       a.vis = p;
@@ -699,14 +703,14 @@ export function createScene(root, o) {
       ptsPos.set([p.x, p.y, p.z], i * 3);
       const c = sel ? C_WHITE : a.hl ? C_HL : stale ? C_DIM : C_AMBER; ptsCol.set([c.r, c.g, c.b], i * 3);
       const r = a.trk * Math.PI / 180, lead = a.gs * KT * 60;
-      const segs = [[p.x, p.y, p.z, p.x, gy, p.z, a.hl ? C_HL_DROP : C_DROP], [p.x, p.y, p.z, p.x + Math.sin(r) * lead, p.y + (a.onGround ? 0 : a.vs * FT * EXAG), p.z - Math.cos(r) * lead, sel ? C_WHITE : a.hl ? C_HL : C_AMBER]];
+      const segs = [[p.x, p.y, p.z, p.x, gy, p.z, a.hl ? C_HL_DROP : C_DROP], [p.x, p.y, p.z, p.x + Math.sin(r) * lead, p.y + (a.onGround ? 0 : airY((s.altFt + a.vs) * FT) - airY(s.altFt * FT)), p.z - Math.cos(r) * lead, sel ? C_WHITE : a.hl ? C_HL : C_AMBER]];
       for (const [x1, y1, z1, x2, y2, z2, cc] of segs) { vecPos.set([x1, y1, z1, x2, y2, z2], vi * 3); vecCol.set([cc.r, cc.g, cc.b, cc.r, cc.g, cc.b], vi * 3); vi += 2; }
       if (doHist && a.demo) { a.hist.push({ x: s.x, z: s.z, altFt: s.altFt, g: a.onGround }); if (a.hist.length > 360) a.hist.shift(); }
       if (sel) selA = { a, s, p, r, lead };
       if (atcList) atcList.push({ a, s, r, lead, sel, stale });
       if (a.hl && doTick && hlN < MAXHL) {
         let px = null;
-        const pts3 = a.hist.slice(-(HLN - 1)).map(t => { const gq = groundM(t.x, t.z) * EXAG; return [t.x, t.g ? gq + 20 : Math.max(gq + 20, t.altFt * FT * EXAG), t.z]; }); pts3.push([p.x, p.y, p.z]);
+        const pts3 = a.hist.slice(-(HLN - 1)).map(t => { const gq = groundM(t.x, t.z) * EXAG; return [t.x, t.g ? gq + 20 : Math.max(gq + 20, airY(t.altFt * FT)), t.z]; }); pts3.push([p.x, p.y, p.z]);
         for (const q3 of pts3) { if (px) { hlPos.set([px[0], px[1], px[2], q3[0], q3[1], q3[2]], hlVi * 3); hlVi += 2; } px = q3; }
         hlN++;
       }
@@ -739,11 +743,11 @@ export function createScene(root, o) {
         const hist = a.trail.filter(t => Math.hypot(t.x, t.z) < HALF * 3).slice(-80);
         setLine(selTrack, drape([...hist, { x: s.x, z: s.z }]));
         const air = []; let ci = 0;
-        for (const t of a.hist) { const gq = groundM(t.x, t.z) * EXAG, yy = t.g ? gq + 20 : Math.max(gq + 20, t.altFt * FT * EXAG); air.push(t.x, yy, t.z); curtPos.set([t.x, yy, t.z, t.x, gq + 50, t.z], ci * 3); ci += 2; }
+        for (const t of a.hist) { const gq = groundM(t.x, t.z) * EXAG, yy = t.g ? gq + 20 : Math.max(gq + 20, airY(t.altFt * FT)); air.push(t.x, yy, t.z); curtPos.set([t.x, yy, t.z, t.x, gq + 50, t.z], ci * 3); ci += 2; }
         air.push(p.x, p.y, p.z); setLine(selAir, air);
         curtGeo.setDrawRange(0, ci); curtGeo.attributes.position.needsUpdate = true; curtain.visible = ci > 0;
       }
-      setLine(selLead, [p.x, p.y, p.z, p.x + Math.sin(r) * lead, p.y + (a.onGround ? 0 : a.vs * FT * EXAG), p.z - Math.cos(r) * lead]);
+      setLine(selLead, [p.x, p.y, p.z, p.x + Math.sin(r) * lead, p.y + (a.onGround ? 0 : airY((s.altFt + a.vs) * FT) - airY(s.altFt * FT)), p.z - Math.cos(r) * lead]);
     } else if (selPt.visible) { selPt.visible = selTrack.visible = selAir.visible = selLead.visible = curtain.visible = false; selTrackKey = ''; }
 
     PLACES.forEach((p, k) => place(placeEls[k], p.x, groundM(p.x, p.z) * EXAG + 120, p.z));
