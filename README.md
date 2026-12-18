@@ -139,7 +139,7 @@ Press **Top**, then **ATC**. The card changes to a flat plan view, like a radar 
 | Line ahead | One minute of travel at the current ground speed. |
 | Data block | Line 1: callsign. Line 2: altitude in feet and ground speed in knots. Line 3: route, from > to (IATA codes), when the data source has it. |
 
-Tap a triangle or a data block to open the data card. Tags, Show All / Watched and the watch list work the same as in 3D.
+Aircraft on the ground show as small dim dots with no data block, unless watched or selected. Data blocks that fall under the heading fade out. Tap a triangle or a data block to open the data card. Tags, Show All / Watched and the watch list work the same as in 3D.
 
 **Map**
 
@@ -149,6 +149,7 @@ Tap a triangle or a data block to open the data card. Tags, Show All / Watched a
 | Magenta airport | Airport without a tower. The number is the CTAF or UNICOM frequency. |
 | Runway lines | Runways to scale. A circle marks airports with runways up to 8,069 ft, as on a sectional chart. |
 | Small dot or ring | Airport without runway data. A filled dot has a hard surface. |
+| Name instead of ident | A private strip with no ICAO or FAA code. Its short name shows when you zoom in. |
 | Blue hexagon | VOR, VOR-DME or VORTAC, with ident and frequency. |
 | Dotted circle | NDB. |
 | Blue line | Coastline. Faint lines are the bright terrain contours. |

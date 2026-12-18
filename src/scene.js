@@ -74,7 +74,7 @@ export const CSS = `
 .lbl.sel{color:var(--a3d-white);outline:1px solid var(--a3d-white);background:rgba(7,16,18,.6)}
 .lbl.hl{color:var(--a3d-hl);font-weight:700}
 .lbl.hl.sel{color:var(--a3d-white);outline-color:var(--a3d-hl)}
-.lbl.masked{opacity:.38}.lbl.stale{opacity:.45}
+.lbl.under{opacity:.12;pointer-events:none}.lbl.masked{opacity:.38}.lbl.stale{opacity:.45}
 .place{position:absolute;left:0;top:0;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--a3d-muted);white-space:nowrap;text-shadow:0 0 3px #000}
 .place.home{color:var(--a3d-white);font-weight:700}
 .place.ring{color:var(--a3d-grid-dim);letter-spacing:.06em}
@@ -521,7 +521,7 @@ export function createScene(root, o) {
     controls.update();
   }
   /* ATC view: flat plan view drawn in 2D, Top mode only. Heights go flat; the 3D canvas stays for touch input. */
-  let atc = false, atcPrev = null, atcKey = '';
+  let atc = false, atcPrev = null, atcKey = '', hdr = { x1: 0, x2: 0, y2: 0 };
   /* Airports and navaids for the ATC view: 1° tiles from the data branch, fetched the first time ATC opens. */
   let APTS = [], NAVS = [], aptState = '';
   async function loadAirports() {
@@ -532,9 +532,10 @@ export function createScene(root, o) {
     const xz = (la2, lo2) => toXZ(la2, lo2), lim = HALF * 1.5;
     for (const d of res) {
       if (!d) continue;
-      for (const [id, name, lat, lon, elev, type, twr, fq, rws] of d.a || []) {
+      for (const [id0, name, lat, lon, elev, type, twr, fq, rws] of d.a || []) {
+        const internal = /^[A-Z]{2}-\d+$/.test(id0), id = internal ? '' : id0, nm = internal ? String(name || '').replace(/\s+(Airport|Airfield|Airstrip|Field|Ranch)$/i, '').slice(0, 18) : '';
         const p = xz(lat, lon); if (Math.abs(p.x) > lim || Math.abs(p.z) > lim) continue;
-        APTS.push({ id, name, ...p, type, twr, fq: fq ? (+fq).toFixed(3).replace(/0{1,2}$/, '') : '', rws: (rws || []).map(([a1, b1, a2, b2, len, hard]) => ({ p1: xz(a1, b1), p2: xz(a2, b2), len, hard })), max: Math.max(0, ...(rws || []).map(r => r[4])) });
+        APTS.push({ id, nm, ...p, type, twr, fq: fq ? (+fq).toFixed(3).replace(/0{1,2}$/, '') : '', rws: (rws || []).map(([a1, b1, a2, b2, len, hard]) => ({ p1: xz(a1, b1), p2: xz(a2, b2), len, hard })), max: Math.max(0, ...(rws || []).map(r => r[4])) });
       }
       for (const [id, type, lat, lon, fq] of d.n || []) { const p = xz(lat, lon); if (Math.abs(p.x) <= lim && Math.abs(p.z) <= lim) NAVS.push({ id, type, fq, ...p }); }
     }
@@ -661,7 +662,7 @@ export function createScene(root, o) {
   const tmp = new THREE.Vector3();
   let W = 1, H = 1;
   function project(x, y, z) { tmp.set(x, y, z).project(camera); return { sx: (tmp.x + 1) / 2 * W, sy: (1 - tmp.y) / 2 * H, ok: tmp.z < 1 && Math.abs(tmp.x) < 1.2 && Math.abs(tmp.y) < 1.2 }; }
-  function place(el, x, y, z) { const p = project(x, y, z); if (!p.ok) { el.style.display = 'none'; return; } el.style.display = ''; el.style.transform = `translate(${p.sx.toFixed(1)}px, ${p.sy.toFixed(1)}px) ` + (el.classList.contains('lbl') ? 'translate(10px,-50%)' : 'translate(-50%,-110%)'); }
+  function place(el, x, y, z) { const p = project(x, y, z); if (!p.ok) { el.style.display = 'none'; return p; } el.style.display = ''; el.style.transform = `translate(${p.sx.toFixed(1)}px, ${p.sy.toFixed(1)}px) ` + (el.classList.contains('lbl') ? 'translate(10px,-50%)' : 'translate(-50%,-110%)'); return p; }
   function maskedByTerrain(px, py, pz) {
     const c = camera.position, m = 48;
     for (let i = 1; i < m; i++) { const t = i / m, x = c.x + (px - c.x) * t, y = c.y + (py - c.y) * t, z = c.z + (pz - c.z) * t; if (groundM(x, z) * EXAG > y + 5) return true; }
@@ -687,6 +688,7 @@ export function createScene(root, o) {
     const doTick = tnow - lastTick > 1000, near = []; if (doTick) lastTick = tnow;
     const focusOn = focus && lastHl > 0;   // with nothing watched, show everything
     const atcList = atc ? [] : null;
+    if (doTick || !hdr.y2) { const tr = q('.tl').getBoundingClientRect(), wr = root.getBoundingClientRect(); hdr = { x1: tr.left - wr.left, x2: tr.right - wr.left + 8, y2: tr.bottom - wr.top + 6 }; }
     for (const a of traffic.values()) {
       if (i >= MAXA) break;
       const s = stateNow(a, now);
@@ -723,7 +725,9 @@ export function createScene(root, o) {
         if (a.el.dataset.t !== txt) { a.el.dataset.t = txt; a.el.innerHTML = atc ? `${esc(a.cs)}<br><span class="alt">${altA} ${Math.round(a.gs)} kt</span>${rt ? `<br><span class="rt">${esc(rt)}</span>` : ''}` : `${esc(a.cs)}<br><span class="alt">${alt}${arrow} ${Math.round(a.gs)}</span>`; a.el.setAttribute('aria-label', `${a.cs}, ${Math.round(s.altFt)} feet, ${Math.round(a.gs)} knots`); }
         a.el.classList.toggle('sel', sel); a.el.classList.toggle('stale', stale); a.el.classList.toggle('hl', a.hl);
         if (doMask) a.el.classList.toggle('masked', !atc && maskedByTerrain(p.x, p.y, p.z));
-        place(a.el, p.x, p.y, p.z);
+        const pp = place(a.el, p.x, p.y, p.z);
+        if (pp.ok) { const w = atc ? 130 : 70, h = (atc ? 3 : 2) * 13;   // rough size of the block
+          a.el.classList.toggle('under', !sel && pp.sx + 10 < hdr.x2 && pp.sy - h / 2 < hdr.y2 && pp.sx + 10 + w > hdr.x1); }
       } else a.el.style.display = 'none';
       i++;
     }
@@ -820,9 +824,10 @@ export function createScene(root, o) {
         g.stroke();
         if (a.max <= 8069) { r = rpx + 4; g.lineWidth = 1.4; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); } else r = rpx;
       } else { g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); a.rws.some(w => w.hard) ? g.fill() : g.stroke(); }
-      if (major || km > 8) {
+      const lab = a.id || (km > 14 ? a.nm : '');   // private strips with only an internal code: short name, zoomed in
+      if (lab && (major || km > 8)) {
         g.font = (major ? '600 11px ' : '10px ') + font;
-        g.fillText(a.id, x + r * 0.75 + 3, y + r * 0.75);
+        g.fillText(lab, x + r * 0.75 + 3, y + r * 0.75);
         if (a.fq && (major ? km > 5 : km > 14)) { g.font = '10px ' + font; g.fillText((a.twr ? 'CT ' : '') + a.fq, x + r * 0.75 + 3, y + r * 0.75 + 12); }
       }
     }
@@ -839,6 +844,7 @@ export function createScene(root, o) {
       const col = sel ? '#eafff9' : a.hl ? HL_CSS : stale ? '#7a6a4f' : '#ffb547';
       const [x, y] = T.f(s.x, s.z);
       if (x < -50 || y < -50 || x > W + 50 || y > H + 50) continue;
+      if (a.onGround && !sel && !a.hl) { g.fillStyle = 'rgba(255,181,71,.45)'; g.fillRect(x - 1.5, y - 1.5, 3, 3); continue; }   // ground traffic: a dim dot
       g.fillStyle = col;
       const hs = a.hist.slice(-8); hs.forEach((h, i) => { const [hx, hy] = T.f(h.x, h.z); g.globalAlpha = 0.25 + 0.6 * (i + 1) / hs.length; g.fillRect(hx - 1.2, hy - 1.2, 2.4, 2.4); });
       g.globalAlpha = 1;
