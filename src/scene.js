@@ -468,7 +468,7 @@ export function createScene(root, o) {
       ['Fix age', a.demo ? 'demo' : `${fmt(s.dt)} s${s.dt >= 90 ? ' (stale)' : ''}`]
     ];
     /* Watch button: add this aircraft to the integration's watch list, or remove it. */
-    const we = watch.find(w => w.id === a.id), wq = f.flight_number || f.aircraft_registration || f.callsign || '';
+    const we = watch.find(w => w.id === a.id), wq = f.flight_number || f.aircraft_registration || (/^(blocked|n\/a|unknown)?$/i.test((f.callsign || '').trim()) ? '' : f.callsign);   // blocked (FAA LADD) aircraft: nothing FR24 can track
     const wState = a.demo ? '' : a.hl ? (we && !we.fixed && o.watch?.onRemove ? 'unwatch' : 'watched') : (o.watch?.canAdd && wq ? 'watch' : '');
     const key = a.id + '|' + (f.aircraft_photo_medium || '') + '|' + wState;
     if (force || key !== cardKey) {
