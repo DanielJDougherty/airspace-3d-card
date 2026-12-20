@@ -18,6 +18,28 @@ export function setNumberFormat(loc) {
 const fmt = (n, d = 0) => { try { return Number(n).toLocaleString(NUM_LOC, { maximumFractionDigits: d, minimumFractionDigits: d, useGrouping: NUM_GROUP }); } catch { return Number(n).toFixed(d); } };
 const UNIT = { mi: 1609.344, km: 1000, nm: 1852 };
 
+/* Aircraft markers: top-down silhouettes, nose toward +x, about 2 units long. `px` is the length on screen.
+   Each outline is one half (nose to tail, y >= 0) and is mirrored; `extra` holds whole polygons (rotor blades). */
+const blade = (cx, ang, len, w) => { const c = Math.cos(ang), n = Math.sin(ang); return [[-len, -w], [len, -w], [len, w], [-len, w]].map(([x, y]) => [cx + x * c - y * n, x * n + y * c]); };
+const PLANE_DEF = {
+  heavy: { px: 34, half: [[1, 0], [0.93, 0.08], [0.4, 0.11], [-0.2, 1.04], [-0.38, 1.04], [-0.1, 0.11], [-0.68, 0.09], [-0.92, 0.42], [-1.03, 0.42], [-0.9, 0.06], [-1, 0]] },
+  jet: { px: 26, half: [[1, 0], [0.9, 0.07], [0.3, 0.09], [-0.2, 0.95], [-0.36, 0.95], [-0.14, 0.09], [-0.7, 0.07], [-0.93, 0.36], [-1.02, 0.36], [-0.92, 0.05], [-1, 0]] },
+  prop: { px: 20, half: [[1, 0], [0.9, 0.1], [0.46, 0.12], [0.43, 1.1], [0.12, 1.1], [0.1, 0.11], [-0.7, 0.05], [-0.72, 0.42], [-0.93, 0.42], [-0.94, 0.04], [-1, 0]] },
+  heli: { px: 22, half: [[0.62, 0], [0.5, 0.2], [0.12, 0.27], [-0.2, 0.2], [-0.36, 0.05], [-0.84, 0.04], [-0.84, 0.2], [-0.97, 0.2], [-0.97, 0]], extra: [blade(0.08, Math.PI / 4, 1, 0.045), blade(0.08, -Math.PI / 4, 1, 0.045)] },
+};
+const PLANE_KINDS = Object.keys(PLANE_DEF);
+const PLANE_POLYS = Object.fromEntries(PLANE_KINDS.map(k => { const h = PLANE_DEF[k].half; return [k, [[...h, ...h.slice(1, -1).reverse().map(([x, y]) => [x, -y])], ...(PLANE_DEF[k].extra || [])]]; }));
+/* Triangles for the 3D marker: flat [x, y, x, y, ...], three points per triangle. */
+const PLANE_TRIS = Object.fromEntries(PLANE_KINDS.map(k => [k, PLANE_POLYS[k].flatMap(poly => { const v = poly.map(([x, y]) => new THREE.Vector2(x, y)); return THREE.ShapeUtils.triangulateShape(v, []).flatMap(t => t.flatMap(i => poly[i])); })]));
+const PLANE_MAXV = Math.max(...PLANE_KINDS.map(k => PLANE_TRIS[k].length / 2));
+const RE_HELI = /^(A109|A119|A139|A149|A169|A189|AS\d\d|B06|B105|B212|B222|B230|B407|B412|B427|B429|B430|B47[GJ]|B505|BK17|EC\d\d|EH10|EXPL|G2CA|H1[2-7]\d|H2[12]5|H47|H500|H53|H60|H64|K\d\d\d|MD5\d|MD60|MI\d\d?|NH90|R22|R44|R66|S61|S64|S76|S92|UH\d\d?|V22)/;
+const RE_HEAVY = /^(A30\d|A310|A33\d|A34\d|A35\d|A38\d|A3ST|A124|A225|B74\d|B76\d|B77\w|B78\w|BLCF|BSCA|C17$|C5M?$|DC10|IL62|IL76|IL86|IL96|K35\w|KC10|L101|MD11)/;
+const RE_PROP = /^(A400|AC\d\d|AN(12|2\d|3\d)|AT[3-8]\w|ATP|B190|B350|BE(?!40)\w\w|BN2\w|C1\d\d|C2[01]\d|C27J|C295|C30J|C3\d\d|C4\d\d|C72R|C77R|C82\w?|CN35|COL\d|D[23]28|DA\d\d|DH\w\w|DV20|E1[12]0|E314|F27|F50|G115|GLID|JS\d\d|KODI|L4\d\d|L8|M20\w|M28|P180|P28\w|P32\w|P46\w|P68|P750|PA\d\d|PC(?!24)\w\w?|RV\d\w?|S22T|SB20|SC7|SF34|SH3\d|SR2\d|SW[34]|T6|TB\d\d|TBM\w|TOBA|TRIN|ULAC)/;
+export function planeKind(code) {
+  const c = String(code || '').toUpperCase().trim();
+  return !c ? 'jet' : RE_HELI.test(c) ? 'heli' : RE_HEAVY.test(c) ? 'heavy' : RE_PROP.test(c) ? 'prop' : 'jet';
+}
+
 /* Drawn placeholder pictures for demo traffic. Real traffic uses the photo URL supplied by the data source. */
 const DEMO_ART = {
   jet: '<path d="M70 158C74 140 96 132 130 130L470 130C505 130 532 140 548 156C534 170 506 178 470 178L130 178C100 178 78 172 70 158Z"/><path d="M440 130L498 52L528 52L506 130"/><path d="M452 152L540 140L548 150L470 164"/><path d="M236 172L330 236L372 236L318 172"/><path d="M262 206C262 196 300 196 300 206C300 216 262 216 262 206Z" fill="#0a1a1d"/><path d="M84 150L108 142L118 150"/><path d="M142 148.500H432" stroke-dasharray="6 7" stroke-width="5"/>',
@@ -326,6 +348,14 @@ export function createScene(root, o) {
   const dotTex = tex(Object.assign(g => { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(16, 16, 9, 0, Math.PI * 2); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(16, 16, 3.5, 0, Math.PI * 2); g.fill(); }, { s: 32 }));
   const ptsObj = new THREE.Points(ptsGeo, new THREE.PointsMaterial({ size: 15, sizeAttenuation: false, map: dotTex, vertexColors: true, transparent: true, depthWrite: false, fog: false }));
   ptsObj.frustumCulled = false; scene.add(ptsObj);
+  /* Plane silhouettes: one mesh, rebuilt each frame. They lie flat at the aircraft's height, turned to its track, at a fixed size on screen. */
+  const planes = o.planes !== false;
+  const plGeo = new THREE.BufferGeometry(), plPos = new Float32Array(MAXA * PLANE_MAXV * 3), plCol = new Float32Array(MAXA * PLANE_MAXV * 3);
+  plGeo.setAttribute('position', new THREE.BufferAttribute(plPos, 3)); plGeo.setAttribute('color', new THREE.BufferAttribute(plCol, 3)); plGeo.setDrawRange(0, 0);
+  const plObj = new THREE.Mesh(plGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false, fog: false }));
+  plObj.frustumCulled = false; plObj.visible = planes; scene.add(plObj);
+  if (planes) ptsObj.material.size = 6;   // the dot stays as a small core, so an aircraft seen edge-on does not vanish
+  const camDir = new THREE.Vector3(), camRel = new THREE.Vector3();
   const vecGeo = new THREE.BufferGeometry(); const vecPos = new Float32Array(MAXA * 4 * 3), vecCol = new Float32Array(MAXA * 4 * 3);
   vecGeo.setAttribute('position', new THREE.BufferAttribute(vecPos, 3)); vecGeo.setAttribute('color', new THREE.BufferAttribute(vecCol, 3));
   const vecObj = new THREE.LineSegments(vecGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, fog: false })); vecObj.frustumCulled = false; scene.add(vecObj);
@@ -376,6 +406,7 @@ export function createScene(root, o) {
     if (!demo) { const last = a.hist[a.hist.length - 1], alt = +f.altitude || 0;
       if (!last || last.x !== x || last.z !== z || last.altFt !== alt) { a.hist.push({ x, z, altFt: alt, g: !!f.on_ground || !(alt > 0) }); if (a.hist.length > 360) a.hist.shift(); } }
     Object.assign(a, { raw: f, demo, t0: f._t0 || t0, hl: !!f._hl, x0: x, z0: z, altFt: +f.altitude || 0, gs: +f.ground_speed || 0, trk: +f.heading || 0, vs: +f.vertical_speed || 0, onGround: !!f.on_ground || !(+f.altitude > 0), seen: true });
+    a.kind = planeKind(f.aircraft_code);
     a.cs = (f.callsign || f.aircraft_registration || f.flight_number || 'UNKNOWN').toString().trim();
     a.trail = Array.isArray(f.coordinates) ? f.coordinates.filter(p => Array.isArray(p) && p.length >= 2).map(([la, lo]) => toXZ(+la, +lo)) : [];
     return a;
@@ -607,9 +638,10 @@ export function createScene(root, o) {
   const AIR_KEY = `<h3>Aircraft</h3><ul>
         <li><code>BAW123</code><span>Callsign. Tap it, or the marker, for the data card.</span></li>
         <li><code>350↓ 420</code><span>Altitude in hundreds of feet, climbing ↑ or descending ↓, ground speed in knots.</span></li>
+        <li><span>Plane shape</span><span>Points along the track. Wide-body, jet, propeller and helicopter have their own shapes.</span></li>
         <li><span>Lines</span><span>The vertical line drops to the ground point. The short line ahead is one minute of travel.</span></li></ul>`;
   const ATC_KEY = `<h3>ATC view</h3><ul>
-        <li><span>Triangle</span><span>Aircraft, pointing along its track. Dots behind it are its last positions; the line ahead is one minute of travel.</span></li>
+        <li><span>Plane shape</span><span>Aircraft, pointing along its track. The shape shows the type: wide-body, jet, propeller or helicopter. Dots behind it are its last positions; the line ahead is one minute of travel.</span></li>
         <li><code>SKW6052</code><span>Data block: callsign, then altitude in feet and ground speed in knots, then route (from &gt; to).</span></li>
         <li><span style="color:#5aa9ff">Blue airport</span><span>Has a control tower. <code>CT 124.0</code> is the tower frequency.</span></li>
         <li><span style="color:#d86fd6">Magenta airport</span><span>No tower. The number is the CTAF or UNICOM frequency.</span></li>
@@ -682,7 +714,8 @@ export function createScene(root, o) {
   function frame() {
     const now = Date.now(), tnow = performance.now();
     if (source === 'demo') recycleDemo(now);
-    let i = 0, vi = 0, inner = 0, selA = null, nHl = 0, hlN = 0, hlVi = 0;
+    let i = 0, vi = 0, inner = 0, selA = null, nHl = 0, hlN = 0, hlVi = 0, pv = 0;
+    const pxW = 2 * Math.tan(camera.fov * Math.PI / 360) / H; if (planes && !atc) camera.getWorldDirection(camDir);
     const doMask = tnow - lastMask > 250; if (doMask) lastMask = tnow;
     const doHist = tnow - lastHist > 5000; if (doHist) lastHist = tnow;
     const doTick = tnow - lastTick > 1000, near = []; if (doTick) lastTick = tnow;
@@ -705,6 +738,19 @@ export function createScene(root, o) {
       ptsPos.set([p.x, p.y, p.z], i * 3);
       const c = sel ? C_WHITE : a.hl ? C_HL : stale ? C_DIM : C_AMBER; ptsCol.set([c.r, c.g, c.b], i * 3);
       const r = a.trk * Math.PI / 180, lead = a.gs * KT * 60;
+      if (planes && !atc) {
+        const depth = camRel.copy(p).sub(camera.position).dot(camDir);
+        if (depth > 0) {
+          /* Flat and level when seen from above or below. Seen near edge-on it would be a thin line, so the face tips toward the eye until it shows at 30 degrees or more. */
+          const tris = PLANE_TRIS[a.kind] || PLANE_TRIS.jet, k = (PLANE_DEF[a.kind] || PLANE_DEF.jet).px * (a.onGround ? 0.6 : sel ? 1.2 : 1) * depth * pxW / 2;
+          let nx = Math.sin(r), ny = 0, nz = -Math.cos(r), ux = 0, uy = 1, uz = 0;
+          const dist = camRel.length() || 1, vx = -camRel.x / dist, vy = -camRel.y / dist, vz = -camRel.z / dist, sg = vy < 0 ? -1 : 1, el = Math.abs(vy), hl = Math.hypot(vx, vz);
+          if (el < 0.5 && hl > 1e-6) { const th = Math.asin(0.5) - Math.asin(el), ct = Math.cos(th), st = Math.sin(th); ux = vx / hl * st; uy = sg * ct; uz = vz / hl * st;
+            const d = nx * ux + nz * uz; nx -= d * ux; ny = -d * uy; nz -= d * uz; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl; }
+          const wx = uy * nz - uz * ny, wy = uz * nx - ux * nz, wz = ux * ny - uy * nx;
+          for (let t = 0; t < tris.length; t += 2, pv += 3) { const lx = tris[t] * k, ly = tris[t + 1] * k; plPos[pv] = p.x + lx * nx + ly * wx; plPos[pv + 1] = p.y + lx * ny + ly * wy; plPos[pv + 2] = p.z + lx * nz + ly * wz; plCol[pv] = c.r; plCol[pv + 1] = c.g; plCol[pv + 2] = c.b; }
+        }
+      }
       const segs = [[p.x, p.y, p.z, p.x, gy, p.z, a.hl ? C_HL_DROP : C_DROP], [p.x, p.y, p.z, p.x + Math.sin(r) * lead, p.y + (a.onGround ? 0 : airY((s.altFt + a.vs) * FT) - airY(s.altFt * FT)), p.z - Math.cos(r) * lead, sel ? C_WHITE : a.hl ? C_HL : C_AMBER]];
       for (const [x1, y1, z1, x2, y2, z2, cc] of segs) { vecPos.set([x1, y1, z1, x2, y2, z2], vi * 3); vecCol.set([cc.r, cc.g, cc.b, cc.r, cc.g, cc.b], vi * 3); vi += 2; }
       if (doHist && a.demo) { a.hist.push({ x: s.x, z: s.z, altFt: s.altFt, g: a.onGround }); if (a.hist.length > 360) a.hist.shift(); }
@@ -734,6 +780,7 @@ export function createScene(root, o) {
     if (doTick) { if (TICK > 0) renderTicker(near); hlGeo.setDrawRange(0, hlVi); hlGeo.attributes.position.needsUpdate = true; lastHl = nHl; }
     haloGeo.setDrawRange(0, Math.min(nHl, MAXHL)); haloGeo.attributes.position.needsUpdate = true;
     if (nHl) { const ph = prefersReduced ? 0.4 : (tnow % 1700) / 1700; haloMat.size = 18 + 24 * ph; haloMat.opacity = prefersReduced ? 0.7 : 0.9 * Math.pow(1 - ph, 1.4); }
+    if (planes) { plGeo.setDrawRange(0, pv / 3); plGeo.attributes.position.needsUpdate = true; plGeo.attributes.color.needsUpdate = true; }
     ptsGeo.setDrawRange(0, i); ptsGeo.attributes.position.needsUpdate = true; ptsGeo.attributes.color.needsUpdate = true;
     vecGeo.setDrawRange(0, vi); vecGeo.attributes.position.needsUpdate = true; vecGeo.attributes.color.needsUpdate = true;
     if (selA) {
@@ -852,7 +899,10 @@ export function createScene(root, o) {
       const [lx, ly] = T.f(s.x + Math.sin(r) * lead, s.z - Math.cos(r) * lead);
       g.strokeStyle = col; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(lx, ly); g.stroke();
       const [fx, fy] = T.f(s.x + Math.sin(r) * 1000, s.z - Math.cos(r) * 1000), ang = Math.atan2(fy - y, fx - x);
-      g.save(); g.translate(x, y); g.rotate(ang); g.lineWidth = 1.6; g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -5); g.lineTo(-5, 5); g.closePath(); g.stroke(); g.restore();
+      g.save(); g.translate(x, y); g.rotate(ang);
+      if (planes) { const k = (PLANE_DEF[a.kind] || PLANE_DEF.jet).px * 0.42; g.fillStyle = col; g.beginPath(); for (const poly of PLANE_POLYS[a.kind] || PLANE_POLYS.jet) { poly.forEach(([px, py], n) => n ? g.lineTo(px * k, py * k) : g.moveTo(px * k, py * k)); g.closePath(); } g.fill(); }
+      else { g.lineWidth = 1.6; g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -5); g.lineTo(-5, 5); g.closePath(); g.stroke(); }
+      g.restore();
       if (a.hl) { g.strokeStyle = HL_CSS; g.globalAlpha = prefersReduced ? 0.7 : 0.9 * Math.pow(1 - ph, 1.4); g.beginPath(); g.arc(x, y, 9 + 12 * ph, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
       if (sel) { g.strokeStyle = '#eafff9'; g.lineWidth = 1; g.strokeRect(x - 10, y - 10, 20, 20); }
     }
