@@ -71,6 +71,7 @@ export const HTML = `
   <div class="grp" role="group" aria-label="Terrain style"><button data-b="s-contour">Contour</button><button data-b="s-grid">Grid</button></div>
   <div class="grp area" role="group" aria-label="Terrain area" hidden><button data-b="a-small" aria-pressed="false"></button><button data-b="a-wide" aria-pressed="false"></button></div>
   <div class="grp" role="group" aria-label="Traffic"><button data-b="t-labels" aria-pressed="false" aria-haspopup="dialog" aria-expanded="false">Traffic</button><button data-b="help" class="qm" aria-pressed="false" aria-haspopup="dialog" aria-expanded="false" aria-label="Help: what the controls do" title="Help">?</button></div>
+  <div class="grp" role="group" aria-label="Screen"><button data-b="full" aria-pressed="false" title="Fill the screen">Full</button></div>
   <a class="credit" href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain: Mapzen Terrain Tiles</a>
   <a class="credit ap" hidden href="https://ourairports.com/data/" target="_blank" rel="noopener">Airports: OurAirports · not for navigation</a>
 </nav></div>`;
@@ -78,6 +79,7 @@ export const HTML = `
 export const CSS = `
 :host{display:block}
 :host([grid]){height:100%}
+.wrap.full{position:fixed;inset:0;z-index:9999;width:100%;height:100%;min-height:0;border-radius:0}
 .wrap{display:block;position:relative;overflow:hidden;border:0;box-sizing:border-box;height:var(--a3d-height,70vh);min-height:320px;background:var(--a3d-bg);color:var(--a3d-text);font-family:var(--a3d-font-ui);border-radius:var(--ha-card-border-radius,12px);
 --a3d-bg:#071012;--a3d-grid:#5fe3cf;--a3d-grid-dim:#2a6f68;--a3d-amber:#ffb547;--a3d-white:#eafff9;--a3d-text:#bfeee6;--a3d-muted:#6fa59d;--a3d-panel:rgba(7,16,18,.86);--a3d-line:rgba(95,227,207,.28);--a3d-warn:#ff7a59;
 --a3d-font-ui:"B612",var(--ha-font-family-body,system-ui),sans-serif;--a3d-font-data:"B612 Mono",ui-monospace,Consolas,monospace}
@@ -634,6 +636,7 @@ export function createScene(root, o) {
     ['[aria-label="Terrain style"]', 'Terrain style', 'Contour lines or a wireframe grid.'],
     ['.grp.area', 'Area', 'Small or large terrain square. Each device keeps its own choice.'],
     ['[data-b="t-labels"]', 'Traffic', 'Tags on or off, all aircraft or watched only, and the list of watched flights.'],
+    ['[data-b="full"]', 'Full screen', 'Fills the screen and hides the Home Assistant header and sidebar. Press it again, or Esc, to go back.'],
     ['[data-b="help"]', 'Help', 'This key.']];
   const AIR_KEY = `<h3>Aircraft</h3><ul>
         <li><code>BAW123</code><span>Callsign. Tap it, or the marker, for the data card.</span></li>
@@ -680,6 +683,21 @@ export function createScene(root, o) {
     if (v) placeMarks(); else marks.innerHTML = '';
   }
   B('help').onclick = () => openHelp(helpEl.hidden);
+  /* Full screen: the card covers the window, and asks the browser for real full screen where it is allowed.
+     Where it is not (iPhone, some app web views) the card still covers the window. */
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  let fsNative = false;
+  function setFull(v) { root.classList.toggle('full', v); B('full').setAttribute('aria-pressed', String(v)); B('full').textContent = v ? 'Exit full' : 'Full'; resize(); }
+  B('full').onclick = () => {
+    const on = !root.classList.contains('full'); setFull(on);
+    try {
+      if (on) { const rq = root.requestFullscreen || root.webkitRequestFullscreen; rq?.call(root)?.catch?.(() => { }); }
+      else if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => { });
+    } catch { }
+  };
+  const onFs = () => { if (fsEl()) fsNative = true; else if (fsNative) { fsNative = false; if (root.classList.contains('full')) setFull(false); } };
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, onFs);
+  root.addEventListener('keydown', e => { if (e.key === 'Escape' && helpEl.hidden && root.classList.contains('full') && !fsEl()) setFull(false); });
   helpEl.addEventListener('pointerdown', e => { if (!keyEl.contains(e.target)) openHelp(false); });
   root.addEventListener('keydown', e => { if (e.key === 'Escape' && !helpEl.hidden) openHelp(false); });
   canvas.addEventListener('pointerup', e => {
@@ -909,7 +927,7 @@ export function createScene(root, o) {
   }
   function loop() { frame(); raf = requestAnimationFrame(loop); }
 
-  resize(); setTerrainStyle(o.terrainStyle); const xl = v => '×' + fmt(v, v % 1 ? 1 : 0);
+  resize(); if (root.classList.contains('full')) { fsNative = !!fsEl(); setFull(true); } setTerrainStyle(o.terrainStyle); const xl = v => '×' + fmt(v, v % 1 ? 1 : 0);
   B('xa').textContent = xl(V_OF.xa); B('x2a').textContent = xl(V_OF.x2a);
   B('xa').title = `Auto: ${xl(V_OF.xa)} for the land in view`; B('x2a').title = `Twice auto: ${xl(V_OF.x2a)}`;
   press(['x1', 'xa', 'x2a'], vmode); setMode(o.view, o.rotate); if (o.atc && o.view === 'top') setAtc(true);
@@ -921,7 +939,7 @@ export function createScene(root, o) {
     getState() { return { view: mode, vmode: atc ? atcPrev : vmode, atc, exaggeration: EXAG, terrainStyle: tStyle, showTags, focus, selectId: selectedId, rotating: controls.autoRotate }; },
     start() { if (!raf) { resize(); raf = requestAnimationFrame(loop); } },
     stop() { if (raf) cancelAnimationFrame(raf); raf = 0; },
-    dispose() { this.stop(); controls.dispose(); renderer.dispose(); renderer.forceContextLoss?.(); scene.traverse(x => { x.geometry?.dispose?.(); x.material?.dispose?.(); }); },
+    dispose() { for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.removeEventListener(ev, onFs); this.stop(); controls.dispose(); renderer.dispose(); renderer.forceContextLoss?.(); scene.traverse(x => { x.geometry?.dispose?.(); x.material?.dispose?.(); }); },
     info: { homeElev: HOME_ELEV, maxElev: MAX_E, minElev: MIN_E, n: N, contourFt: CI_FT, indexEvery: IDXN, exag: EXAG, autoExag: AUTO_E, segs: cLev.length / 2 }
   };
 }
