@@ -23,6 +23,7 @@ class Airspace3DCard extends HTMLElement {
       latitude: c.latitude, longitude: c.longitude,
       radius_km: Math.min(80, Math.max(5, +c.radius_km || 24)),
       radius_wide_km: c.radius_wide_km === false || c.radius_wide_km === 0 ? 0 : Math.min(80, Math.max(5, +c.radius_wide_km || 40)),
+      radius_far_km: +c.radius_far_km > 0 ? Math.min(80, Math.max(5, +c.radius_far_km)) : 0,
       grid_m: Math.min(1000, Math.max(50, +c.grid_m || 200)),
       height: c.height,
       rings: Array.isArray(c.rings) ? c.rings.map(Number).filter(x => x > 0) : [3, 5, 10],
@@ -103,10 +104,12 @@ class Airspace3DCard extends HTMLElement {
   _setText(entity_id, value) { try { return this._hass.callService('text', 'set_value', { entity_id, value }); } catch (e) { console.warn('airspace-3d-card:', e); } }
 
   _hasArea() { const c = this._cfg; return !!c && c.radius_wide_km > c.radius_km; }
+  /* Terrain sizes in km: small, wide and, when set, far. Each must be larger than the one before. */
+  _sizes() { const c = this._cfg, z = { small: c.radius_km }; if (this._hasArea()) { z.wide = c.radius_wide_km; if (c.radius_far_km > c.radius_wide_km) z.far = c.radius_far_km; } return z; }
   _area() {
     if (!this._hasArea()) return 'small';
     let v = null; try { v = localStorage.getItem(AREA_KEY); } catch { }
-    if (v === 'small' || v === 'wide') return v;
+    if (v && this._sizes()[v]) return v;
     return window.innerWidth >= 800 ? 'wide' : 'small';
   }
   _setArea(v) {
@@ -141,14 +144,15 @@ class Airspace3DCard extends HTMLElement {
       this._failed = hk; this._building = false; return;
     }
     this._failed = null;
-    const area = this._area(), half = (area === 'wide' ? c.radius_wide_km : c.radius_km) * 1000;
+    const area = this._area(), sizes = this._sizes(), half = sizes[area] * 1000;
+    const step = area === 'far' ? Math.round(c.grid_m * sizes.far / sizes.wide) : c.grid_m;   // the far size keeps about as many lines as the wide size
     const keep = this._keep || {}; this._keep = null;
     let t, note = '';
     this._status('wait', 'Loading terrain');
     try {
-      t = await loadDEM({ lat0, lon0, half, step: c.grid_m, url: c.terrain_url, zoom: c.terrain_zoom, onProgress: (d, n) => this._status('wait', `Loading terrain ${d}/${n}`) });
+      t = await loadDEM({ lat0, lon0, half, step, url: c.terrain_url, zoom: c.terrain_zoom, onProgress: (d, n) => this._status('wait', `Loading terrain ${d}/${n}`) });
     } catch (e) {
-      t = flatDEM(half, c.grid_m); note = 'Terrain download failed (' + (e.message || e) + ') · flat terrain';
+      t = flatDEM(half, step); note = 'Terrain download failed (' + (e.message || e) + ') · flat terrain';
     }
     if (gen !== this._gen) return;
     const UM = UNIT[c.ring_unit];
@@ -158,8 +162,8 @@ class Airspace3DCard extends HTMLElement {
       this._sc = createScene(this._wrap, {
         ...t, lat0, lon0, title: c.title, rings, places: c.places, homeLabel: c.home_label, exaggeration: c.exaggeration, vmode: keep.vmode,
         terrainStyle: keep.terrainStyle || c.terrain_style, view: keep.view || c.view, autoRotate: c.auto_rotate, rotate: keep.rotating, eyeHeightM: c.eye_height_ft * 0.3048,
-        showTags: keep.showTags, planes: c.aircraft_icons, focus: keep.focus, atc: keep.atc, airportsUrl: c.airports ? c.airports_url : null, selectId: keep.selectId, viewHalf: c.radius_km * 1000,
-        area: this._hasArea() ? { small: c.radius_km * 1000, wide: c.radius_wide_km * 1000, current: area, onChange: v => this._setArea(v) } : null,
+        showTags: keep.showTags, planes: c.aircraft_icons, focus: keep.focus, atc: keep.atc, airportsUrl: c.airports ? c.airports_url : null, selectId: keep.selectId, viewHalf: (area === 'far' ? sizes.far * 0.6 : c.radius_km) * 1000,   // the far size opens zoomed out, so its edges are in view
+        area: this._hasArea() ? { ...Object.fromEntries(Object.entries(sizes).map(([k, v]) => [k, v * 1000])), current: area, onChange: v => this._setArea(v) } : null,
         contourIntervalFt: c.contour_interval_ft, contourIndexEvery: c.contour_index_every, distUnit: c.ring_unit, ticker: c.ticker, highlightColor: c.highlight_color,
         watch: { canAdd: !c.demo && !!this._ents().add, onAdd: v => { const E = this._ents(); if (E.add) this._setText(E.add, v); }, onRemove: v => { const E = this._ents(); if (E.del && v) this._setText(E.del, v); } },
         preserve: !!window.__A3D_TEST

@@ -88,6 +88,7 @@ The card works best as the only card in a **Panel** view.
 | `latitude`, `longitude` | Home Assistant home | Centre of the model. |
 | `radius_km` | `24` | Half-width of the terrain square (5 to 80). This is the small size of the Area switch. |
 | `radius_wide_km` | `40` | Half-width of the large size of the Area switch (5 to 80). The switch shows only when this is larger than `radius_km`. Set `0` to hide the switch. |
+| `radius_far_km` | none | Half-width of a third, largest size of the Area switch (up to 80). It shows only when it is larger than `radius_wide_km`. The grid spacing grows with it, so it draws about as many lines as the large size. |
 | `grid_m` | `200` | Terrain grid spacing in metres (50 to 1000). |
 | `rings` | `[3, 5, 10]` | Range ring radii. |
 | `ring_unit` | `mi` | `mi`, `km` or `nm`. Also used for distances in the ticker and data card. |
