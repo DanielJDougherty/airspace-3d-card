@@ -156,7 +156,7 @@ class Airspace3DCard extends HTMLElement {
     }
     if (gen !== this._gen) return;
     const UM = UNIT[c.ring_unit];
-    const rings = c.rings.slice(0, 6).map((r, k) => ({ r: r * UM, t: `${r} ${c.ring_unit.toUpperCase()}`, ...RING_STYLE[Math.min(k, 2)] }));
+    const rings = c.rings.filter(r => r * UM <= half * 1.05).slice(0, 6).map((r, k) => ({ r: r * UM, t: `${r} ${c.ring_unit.toUpperCase()}`, ...RING_STYLE[Math.min(k, 2)] }));
     try {
       setNumberFormat(this._hass?.locale);
       this._sc = createScene(this._wrap, {

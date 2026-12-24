@@ -6,7 +6,7 @@ const P = new URLSearchParams(location.search);
 const lat = +P.get('lat'), lon = +P.get('lon');
 await customElements.whenDefined('airspace-3d-card');
 const el = document.createElement('airspace-3d-card');
-el.setConfig({ title: 'Airspace', height: '100vh', rings: [3, 5, 10], ring_unit: P.get('u') || 'mi', radius_km: +P.get('r') || 24, radius_wide_km: +P.get('wide') || 0, radius_far_km: +P.get('far') || 0, grid_m: +P.get('g') || 200,
+el.setConfig({ title: 'Airspace', height: '100vh', rings: P.get('rings') ? P.get('rings').split(',').map(Number) : [3, 5, 10], ring_unit: P.get('u') || 'mi', radius_km: +P.get('r') || 24, radius_wide_km: +P.get('wide') || 0, radius_far_km: +P.get('far') || 0, grid_m: +P.get('g') || 200,
   view: P.get('view') || 'orbit', auto_rotate: P.has('rot'), highlight: P.get('hl') ? P.get('hl').split(',') : undefined, highlight_color: P.get('hlc') || undefined, demo: P.has('demo'), entity: P.get('entity') || 'sensor.flightradar24_current_in_area',
   places: [...(P.has('den') ? [{ name: 'DEN', lat: 39.8561, lon: -104.6737 }] : []), { name: 'Place A', lat: lat + 0.08, lon: lon + 0.1 }, { name: 'Place B', lat: lat - 0.1, lon: lon - 0.05 }] });
 document.body.appendChild(el);

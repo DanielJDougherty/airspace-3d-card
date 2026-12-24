@@ -90,7 +90,7 @@ The card works best as the only card in a **Panel** view.
 | `radius_wide_km` | `40` | Half-width of the large size of the Area switch (5 to 80). The switch shows only when this is larger than `radius_km`. Set `0` to hide the switch. |
 | `radius_far_km` | none | Half-width of a third, largest size of the Area switch (up to 80). It shows only when it is larger than `radius_wide_km`. The grid spacing grows with it, so it draws about as many lines as the large size. |
 | `grid_m` | `200` | Terrain grid spacing in metres (50 to 1000). |
-| `rings` | `[3, 5, 10]` | Range ring radii. |
+| `rings` | `[3, 5, 10]` | Range ring radii, six at most. A ring larger than the terrain area in use is not drawn. |
 | `ring_unit` | `mi` | `mi`, `km` or `nm`. Also used for distances in the ticker and data card. |
 | `places` | none | List of `{name, lat, lon}` labels for orientation. |
 | `ticker` | `5` | Number of nearest aircraft in the ticker. `0` or `false` hides it. |
