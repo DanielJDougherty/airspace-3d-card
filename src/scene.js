@@ -533,7 +533,12 @@ export function createScene(root, o) {
     controls.enableZoom = controls.enablePan = controls.enableRotate = true; controls.minDistance = 50; controls.maxDistance = HALF * 6;
     controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI * 0.495; controls.autoRotate = false; camera.fov = 50;
     const k = VH / 24000, kTop = HALF / 24000;
-    if (m === 'orbit') { controls.target.set(0, homeY(), 0); camera.position.set(9000 * k, homeY() + 15000 * k, 27000 * k); controls.autoRotate = !prefersReduced && o.autoRotate && rotate !== false; controls.autoRotateSpeed = 0.35; }
+    if (m === 'orbit') {
+      /* Cruise traffic must fit under the heading. A point above home shows when its height above the target is at most 0.337 of the
+         camera distance (50 degree view, 28 degree look-down, top eighth of the frame taken by the heading). First move back, by 20 %
+         at most, then raise the aim point. */
+      const top = airY(40000 * FT) - homeY(), d0 = Math.hypot(9000, 15000, 27000) * k, d = Math.min(d0 * 1.2, Math.max(d0, top / 0.337)), lift = Math.min(d * 0.25, Math.max(0, top - 0.337 * d)), kd = d / d0 * k;
+      controls.target.set(0, homeY() + lift, 0); camera.position.set(9000 * kd, homeY() + lift + 15000 * kd, 27000 * kd); controls.autoRotate = !prefersReduced && o.autoRotate && rotate !== false; controls.autoRotateSpeed = 0.35; }
     else if (m === 'top') { controls.target.set(0, 0, 0); camera.position.set(0, 62000 * kTop, 1); controls.enableRotate = false; }
     else {
       if (vmode !== 'x1') setExag('x1');
@@ -939,7 +944,7 @@ export function createScene(root, o) {
     getState() { return { view: mode, vmode: atc ? atcPrev : vmode, atc, exaggeration: EXAG, terrainStyle: tStyle, showTags, focus, selectId: selectedId, rotating: controls.autoRotate }; },
     start() { if (!raf) { resize(); raf = requestAnimationFrame(loop); } },
     stop() { if (raf) cancelAnimationFrame(raf); raf = 0; },
-    dispose() { for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.removeEventListener(ev, onFs); this.stop(); controls.dispose(); renderer.dispose(); renderer.forceContextLoss?.(); scene.traverse(x => { x.geometry?.dispose?.(); x.material?.dispose?.(); }); },
+    dispose() { for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.removeEventListener(ev, onFs); this.stop(); controls.dispose(); renderer.dispose(); renderer.forceContextLoss?.(); scene.traverse(x => { x.geometry?.dispose?.(); x.material?.map?.dispose?.(); x.material?.dispose?.(); }); },   // three.js does not free a material's texture with the material
     info: { homeElev: HOME_ELEV, maxElev: MAX_E, minElev: MIN_E, n: N, contourFt: CI_FT, indexEvery: IDXN, exag: EXAG, autoExag: AUTO_E, segs: cLev.length / 2 }
   };
 }

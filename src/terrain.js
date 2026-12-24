@@ -36,7 +36,8 @@ function pickZoom(lat0, half, step, maxTiles) {
 }
 
 async function loadTile(url) {
-  const r = await fetch(url, { mode: 'cors', credentials: 'omit' });
+  /* A stalled download (captive portal, a laptop waking up) must fail, so the card can fall back to flat terrain. */
+  const r = await fetch(url, { mode: 'cors', credentials: 'omit', signal: AbortSignal.timeout?.(30000) });
   if (!r.ok) throw new Error('tile HTTP ' + r.status);
   const bmp = await createImageBitmap(await r.blob());
   const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(bmp.width, bmp.height) : Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
